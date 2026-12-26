@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corner Chair | Fades, beard trims, twists and locs</title>
+<meta name="description" content="Corner Chair is a barber shop for fades, beard trims, hot towel shaves, twists, locs and braids. Try a style on in the Mirror, then book a chair.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Familjen+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<!-- SAMPLE DETAILS: the shop name, prices, hours, address and phone are made up. Search for "SAMPLE" to find each one. -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="name" href="#top">Corner Chair</a>
+  <nav aria-label="Main"><a href="mirror.html">The Mirror</a><a href="#prices">Prices</a><a href="#find">Hours</a><a href="#questions">Questions</a></nav>
+  <a class="cta" href="#book">Book a cut</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="words">
+    <h1><span>Walk in</span> <span>rough.</span> <span>Leave</span> <span>sharp.</span></h1>
+    <p>Fades, beard trims, hot towel shaves, twists and locs. Book a chair or walk in.</p>
+    <div class="go"><a class="cta" href="#book">Book a cut</a><a class="text" href="mirror.html">Try a style first</a></div>
+  </div>
+  <div class="stage"><canvas id="pole" role="img" aria-label="A barber pole with a chrome cap, its red, white and blue stripes turning slowly behind glass"></canvas><button id="spin" type="button" hidden>Stop the pole</button></div>
+</section>
+
+<section class="tease" id="mirror">
+  <div class="wrap">
+    <div class="text-side">
+      <h2>See it before you sit</h2>
+      <p>Step up to the Mirror and build your look. Twists, locs, box braids, waves, fades, beards and color. Turn the head to check the back, then bring the look to your chair.</p>
+      <a class="cta dark" href="mirror.html">Open the Mirror</a>
+    </div>
+    <img src="img/lineup.webp" width="1500" height="900" alt="Three characters from the Mirror with twists, long box braids and an afro" loading="lazy">
+  </div>
+</section>
+
+<section class="sec" id="prices">
+  <div class="wrap">
+    <h2>The price board</h2>
+    <!-- SAMPLE prices -->
+    <ul class="board">
+      <li><b>Haircut</b><i>$35</i><span>Clippers or scissors, washed and styled</span></li>
+      <li><b>Skin fade</b><i>$40</i><span>Low, mid or high, down to the skin</span></li>
+      <li><b>Cut and beard</b><i>$50</i><span>The full tidy-up in one sitting</span></li>
+      <li><b>Hot towel shave</b><i>$35</i><span>Warm lather and a straight razor</span></li>
+      <li><b>Line-up</b><i>$15</i><span>Hairline, temples and neck</span></li>
+      <li><b>Two-strand twists</b><i>$75</i><span>Washed, parted and twisted</span></li>
+      <li><b>Loc retwist</b><i>$80</i><span>Roots cleaned and retwisted</span></li>
+      <li><b>Box braids</b><i>$120</i><span>From this price, by length and size</span></li>
+    </ul>
+    <p class="note">Sample prices for this demo shop.</p>
+  </div>
+</section>
+
+<section class="sec visit">
+  <div class="wrap">
+    <h2>First time here?</h2>
+    <ol>
+      <li><h3>Show us what you want</h3><p>Bring a photo or a look you built in the Mirror. We talk it through before the clippers come out.</p></li>
+      <li><h3>Take your seat</h3><p>We check in with you as we go, so there are no surprises at the end.</p></li>
+      <li><h3>Check the back</h3><p>You get the hand mirror. If something is off, we fix it right there.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec care">
+  <div class="wrap">
+    <div><h2>Twists, locs and braids</h2><a class="cta" href="mirror.html">Try them on</a></div>
+    <dl>
+      <div><dt>Come with clean, dry hair</dt><dd>Skip heavy oils and creams the day before. Clean hair parts neatly and holds longer.</dd></div>
+      <div><dt>Give it time</dt><dd>Braids and twists take much longer than a cut. The longer and smaller they are, the longer you sit.</dd></div>
+      <div><dt>Look after them at night</dt><dd>A satin scarf or pillowcase keeps frizz down and helps your parts stay crisp.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec find" id="find">
+  <div class="wrap">
+    <div>
+      <h2>Find the pole</h2>
+      <!-- SAMPLE address and phone -->
+      <address>12 Sample Street, Your City<br><a class="text" href="tel:+15550100164">(555) 010-0164</a></address>
+      <p class="note">Sample address, phone and hours for this demo shop.</p>
+    </div>
+    <!-- SAMPLE hours. data-d is the weekday number, Sunday is 0. -->
+    <table class="hours"><caption class="trap">Opening hours</caption><tbody>
+      <tr data-d="1"><th scope="row">Monday</th><td>Closed</td></tr>
+      <tr data-d="2"><th scope="row">Tuesday</th><td>9am to 6pm</td></tr>
+      <tr data-d="3"><th scope="row">Wednesday</th><td>9am to 6pm</td></tr>
+      <tr data-d="4"><th scope="row">Thursday</th><td>9am to 8pm</td></tr>
+      <tr data-d="5"><th scope="row">Friday</th><td>9am to 8pm</td></tr>
+      <tr data-d="6"><th scope="row">Saturday</th><td>8am to 5pm</td></tr>
+      <tr data-d="0"><th scope="row">Sunday</th><td>Closed</td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<section class="sec" id="questions">
+  <div class="wrap asks">
+    <h2>Before you ask</h2>
+    <div>
+      <details open><summary>Can I just walk in?</summary><p>Yes. Booked chairs go first, so a quick call saves you a wait on busy days.</p></details>
+      <details><summary>What if I don't know what to ask for?</summary><p>Try a few looks in the Mirror, or tell your barber how much time you want to spend on your hair each morning. We'll work it out from there.</p></details>
+      <details><summary>Do you cut kids' hair?</summary><p>Yes. If it's their first cut, tell us when you book so we can leave extra time.</p></details>
+      <details><summary>What if I need to cancel?</summary><p>Call us as soon as you know, so someone else can have the chair.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="sec book" id="book">
+  <div class="wrap">
+    <div>
+      <h2>Book a chair</h2>
+      <p class="lead">Tell us what you want and when. We'll call or text to confirm the time.</p>
+      <div class="look" id="look" hidden>Your look from the Mirror<b id="look-text"></b><a href="mirror.html">Change it</a><button type="button" id="look-off">Remove it</button></div>
+    </div>
+    <form name="booking" method="POST" action="thanks.html" data-netlify="true" netlify-honeypot="website" id="form" novalidate>
+      <input type="hidden" name="form-name" value="booking">
+      <input type="hidden" name="look" id="f-look">
+      <p class="trap" aria-hidden="true"><label for="f-web">Leave this empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></p>
+      <div><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" maxlength="80" aria-describedby="e-name"><p class="err" id="e-name"></p></div>
+      <div><label for="f-phone">Phone number</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" maxlength="30" aria-describedby="e-phone"><p class="err" id="e-phone"></p></div>
+      <div class="w"><label for="f-what">What are you having done?</label><select id="f-what" name="service"><option>Haircut</option><option>Skin fade</option><option>Cut and beard</option><option>Hot towel shave</option><option>Line-up</option><option>Two-strand twists</option><option>Loc retwist</option><option>Box braids</option><option>Not sure yet</option></select></div>
+      <div><label for="f-day">Day</label><input id="f-day" name="day" type="date" aria-describedby="e-day"><p class="err" id="e-day"></p></div>
+      <div><label for="f-time">Time</label><select id="f-time" name="time"><option>Morning</option><option>Midday</option><option>Afternoon</option><option>Evening (Thursday, Friday)</option></select></div>
+      <div class="w"><label for="f-note">Anything we should know? <small>(optional)</small></label><textarea id="f-note" name="note" maxlength="600"></textarea></div>
+      <div class="w"><button class="cta" type="submit">Ask for this time</button></div>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><a class="name" href="#top">Corner Chair</a><p>Demo site. The shop, prices, hours, address and phone number are samples.</p></div></footer>
+
+<script src="js/pole.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+addEventListener('load', () => setTimeout(() => document.documentElement.classList.add('ready'), 300)); // smooth scrolling for clicks only, never on arrival
+document.querySelector(`.hours [data-d="${new Date().getDay()}"]`).classList.add('today');
+
+/* The look built in the Mirror comes along with the booking */
+let look = '', service = '';
+try { const s = JSON.parse(localStorage.getItem('cornerchair-look') || 'null'); if (s) { look = String(s.text || '').slice(0, 200); service = s.service } } catch {}
+const showLook = () => { $('look').hidden = !look; $('look-text').textContent = look; $('f-look').value = look };
+showLook();
+if (look && [...$('f-what').options].some(o => o.value === service)) $('f-what').value = service;
+$('look-off').onclick = () => { look = ''; try { localStorage.removeItem('cornerchair-look') } catch {} showLook(); $('f-name').focus() };
+
+/* Form checks */
+const p2 = n => String(n).padStart(2, '0'), now = new Date(), today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+$('f-day').min = today;
+const rules = {
+  name: v => v.length < 2 && 'Please add your name.',
+  phone: v => v.replace(/\D/g, '').length < 10 && 'Please add a phone number with the area code.',
+  day: v => !v ? 'Please pick a day.' : v < today ? 'That day has passed. Pick a new one.' : [0, 1].includes(new Date(v + 'T12:00').getDay()) && 'We are closed Sunday and Monday.' // SAMPLE closing days
+};
+const check = k => { const m = rules[k]($('f-' + k).value.trim()) || ''; $('e-' + k).textContent = m; $('f-' + k).setAttribute('aria-invalid', !!m); return !m };
+Object.keys(rules).forEach(k => $('f-' + k).addEventListener('input', () => { if ($('f-' + k).getAttribute('aria-invalid') === 'true') check(k) }));
+$('form').addEventListener('submit', e => { const bad = Object.keys(rules).filter(k => !check(k)); if (bad.length) { e.preventDefault(); $('f-' + bad[0]).focus() } });
+}
+</script>
+</body>
+</html>
