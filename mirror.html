@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Mirror: try on twists, locs, braids and fades | Corner Chair</title>
-<meta name="description" content="Build your next look in 3D. Try twists, locs, box braids, cornrows, waves, fades, beards and hair colors, then book it.">
+<meta name="description" content="Build your next look in 3D, live on your own face, or see real photos. Try twists, locs, box braids, cornrows, waves, fades, beards and hair colors, then book it.">
 <meta name="theme-color" content="#0b1428">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,9 +35,30 @@
   </section>
 
   <section class="floor" aria-label="Your character">
-    <div class="ring" aria-hidden="true"></div>
+    <div class="ring"><img id="real" alt="" width="1024" height="1024"></div>
+    <div id="shotbox" aria-hidden="true"><video id="cam" playsinline muted></video><img id="me" alt="" draggable="false"></div>
     <canvas id="view" tabindex="0" role="img" aria-label="Your character in 3D. Drag, or use the left and right arrow keys, to turn the head."></canvas>
     <img id="flat" hidden alt="Picture of the chosen style" width="220" height="220">
+    <div id="guide" aria-hidden="true"></div>
+    <div id="modes" role="group" aria-label="Who is in the mirror"><button type="button" data-mode="3d" aria-pressed="true">3D model</button><button type="button" data-mode="photo" aria-pressed="false">On you</button><button type="button" data-mode="real" aria-pressed="false">Real photos</button></div>
+    <div id="ask">
+      <h2>See it on you</h2>
+      <p>Scan your face with the camera and flip through every style, like a real mirror.</p>
+      <div class="picks"><button class="cta" id="scan" type="button">Scan my face</button><label class="btn" for="pick">Choose a photo</label></div>
+      <ul><li>Face the camera, in good light.</li><li>Push your own hair back if you can.</li><li>Nothing leaves this device. No photo or video is uploaded.</li></ul>
+    </div>
+    <div id="grain" aria-hidden="true"></div>
+    <p id="lost" hidden>Move your face into view</p>
+    <div id="tune"><button class="btn" id="scanb" type="button">Scan my face</button><label class="btn" for="pick">Use a photo</label><button class="btn" id="m3d" type="button">Make it 3D</button><button class="btn" id="fitb" type="button" aria-expanded="false" aria-controls="fits">Adjust fit</button>
+      <div id="fits" hidden>
+        <label for="zoom">Size</label><input type="range" id="zoom" min="-2" max="2" step="0.01" value="0">
+        <label for="tilt">Tilt</label><input type="range" id="tilt" min="-25" max="25" step="0.5" value="0">
+        <label for="turnr">Turn</label><input type="range" id="turnr" min="-0.6" max="0.6" step="0.01" value="0">
+        <label for="wide">Width</label><input type="range" id="wide" min="0.8" max="1.25" step="0.005" value="1">
+      </div>
+    </div>
+    <input class="sr" type="file" id="pick" accept="image/*">
+    <p id="soon" hidden>The real photo for this style is on its way. Showing the 3D picture for now.</p>
     <p id="tag" aria-hidden="true"></p>
     <p id="wait">Setting up the Mirror</p>
     <button class="arrow" id="prev" type="button" aria-label="Previous style"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>

@@ -78,3 +78,63 @@ legend{font-weight:700;font-size:18px;padding:0;margin-bottom:10px}
 .ring.fresh::after{content:"";position:absolute;inset:-10% -70%;background:linear-gradient(108deg,transparent 43%,rgba(255,255,255,.34) 50%,transparent 57%);animation:sweep .95s cubic-bezier(.3,.6,.2,1) both;pointer-events:none}
 @keyframes sweep{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
 @media(prefers-reduced-motion:reduce){.ring.fresh::after{display:none}}
+
+/* three mirrors: 3D model, your photo, real photos */
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+#modes{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;background:rgba(11,20,40,.88);border:2px solid var(--line);z-index:3}
+#modes button{min-height:44px;padding:0 16px;border:0;background:none;font-weight:700;color:var(--dim);cursor:pointer;white-space:nowrap;transition:background-color .16s ease,color .16s ease}
+#modes button[aria-pressed=true]{background:#fff;color:var(--night)}
+#real{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#shotbox{display:none;position:absolute;inset:0;overflow:hidden;background:#0a1122}
+#me{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none}
+#guide{display:none;position:absolute;border:3px dashed rgba(255,255,255,.9);border-radius:50%;pointer-events:none;opacity:0;transition:opacity .3s ease;box-shadow:0 0 0 2px rgba(11,20,40,.5)}
+#ask,#tune,#soon{display:none}
+#ask{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);width:min(430px,calc(100% - 32px));padding:24px;background:var(--panel);border:2px solid var(--line)}
+#ask h2{font-size:44px}#ask p{margin-top:8px;color:#dbe4fa}
+#ask .picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}#ask .picks label{display:grid;place-items:center;min-height:54px;margin:0;text-align:center;cursor:pointer}
+#ask ul{margin:16px 0 0;padding-left:20px;font-size:15px;line-height:1.5;color:var(--dim)}
+.floor:has(#pick:focus-visible) label[for=pick]{outline:3px solid #fff;outline-offset:2px}
+#tune{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 16px);padding:6px;background:rgba(11,20,40,.9);font-weight:700;z-index:3}
+#tune .btn{display:grid;place-items:center;min-height:44px;margin:0;padding:0 14px;color:#fff;white-space:nowrap}
+#fits{flex-basis:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2px 10px;padding:4px 8px}#fits[hidden]{display:none}#fits label{margin:0;font-size:15px}#fits input{width:100%;min-width:90px;height:36px;accent-color:#fff}#fitb[aria-expanded=true]{background:#fff;color:var(--night)}
+#soon{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:8px 14px;background:var(--night);font-weight:700;font-size:15px;text-align:center}
+body[data-mode=photo] .ring,body[data-mode=photo] #turns,body[data-mode=photo] #flat,body[data-mode=photo] #t-you,body[data-mode=real] #view,body[data-mode=real] #turns,body[data-mode=real] #flat,body[data-mode=real] .acts,body[data-mode=real] .tabs button:not(#t-hair),.no3d [data-mode=photo]{display:none}
+body[data-mode=photo]:not(.hasme) #view,body[data-mode=photo]:not(.hasme) .arrow{display:none}
+body[data-mode=photo]:not(.hasme) #ask{display:block}
+body[data-mode=photo].hasme #shotbox,body[data-mode=photo].hasme #guide{display:block}
+body[data-mode=photo].hasme #tune{display:flex}
+body[data-mode=photo].hasme #view{touch-action:none;cursor:move}
+body[data-mode=photo].adjust #guide{opacity:1}
+body[data-mode=real] #real{display:block}
+body[data-mode=real] #soon:not([hidden]){display:block}
+@media(hover:hover) and (pointer:fine){#modes button:hover{color:#fff}#modes button[aria-pressed=true]:hover{color:var(--night)}}
+@media(max-width:760px){
+  #modes{top:0;left:0;right:0;transform:none;border-width:0 0 2px}#modes button{flex:1;padding:0 6px;font-size:15px}
+  #tag{top:46px}
+  #ask{padding:16px;transform:translate(-50%,-42%)}#ask h2{font-size:32px}#ask ul{font-size:14px;margin-top:10px}#ask .picks{margin-top:12px}
+  #tune{bottom:6px}
+}
+@media(prefers-reduced-motion:reduce){#guide{transition:none}}
+
+body[data-mode=photo]:not(.hasme) #tag{display:none}
+
+/* your photo: the hair is softened a touch and shares one layer of grain with the photo, so the two read as one picture */
+#grain{display:none;position:absolute;inset:0;pointer-events:none;opacity:.2;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+body[data-mode=photo].hasme #grain{display:block}
+body[data-mode=photo].hasme #view{filter:blur(.45px) saturate(.92)}
+@media(max-width:760px){#fits{grid-template-columns:auto minmax(0,1fr)}#fits input{height:32px}}
+
+/* face scan: the camera fills the mirror, flipped like a real one */
+#cam{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+body.scan #cam{display:block}body.scan #me,body.auto #guide,body.scan #fits [for=zoom],body.scan #zoom{display:none!important}
+body.scan #view{cursor:default}
+#lost{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;background:var(--night);font-weight:700;white-space:nowrap}#lost[hidden]{display:none}
+#ask .picks button{min-height:54px;padding:0 8px}
+#tune .btn{border:0;font:inherit;font-weight:700;cursor:pointer}
+
+/* you in 3D: the person's own face on the head, in the mirror ring, free to spin */
+#m3d{display:none}body.auto #m3d,body.me3d #m3d{display:grid}
+body.me3d[data-mode=photo] .ring{display:block}body.me3d[data-mode=photo] #turns{display:flex;bottom:78px}
+body.me3d #shotbox,body.me3d #guide,body.me3d #grain,body.me3d #fitb,body.me3d #fits{display:none!important}
+body.me3d[data-mode=photo].hasme #view{filter:none;touch-action:pan-y;cursor:grab}
+@media(max-width:760px){body.me3d[data-mode=photo] #turns{bottom:58px}}

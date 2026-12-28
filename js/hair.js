@@ -109,23 +109,25 @@ export function makeHead() {
     if (j < H && i < W) { const a = j * (W + 1) + i, b = a + W + 1; idx.push(a, b, a + 1, b, b + 1, a + 1) }
   }
   const g = new T.BufferGeometry(), f = (n, a, k) => g.setAttribute(n, new T.Float32BufferAttribute(a, k));
-  f('position', pos, 3); f('aSd', sd, 1); f('aLip', lip, 1); f('aBrow', br, 1); f('aBeard', new Float32Array(sd.length).fill(-1), 1);
+  f('position', pos, 3); f('aSd', sd, 1); f('aLip', lip, 1); f('aBrow', br, 1); f('aBeard', new Float32Array(sd.length).fill(-1), 1); f('aUv', new Float32Array(sd.length * 4), 4); f('aMw', new Float32Array(sd.length * 2), 2);
   g.setIndex(idx); g.computeVertexNormals();
   const N = g.attributes.normal; // close the seam at the back
   for (let j = 0; j <= H; j++) { const a = j * (W + 1), b = a + W, n = V().fromBufferAttribute(N, a).add(V().fromBufferAttribute(N, b)).normalize(); N.setXYZ(a, n.x, n.y, n.z); N.setXYZ(b, n.x, n.y, n.z) }
 
-  const u = { uF: { value: new T.Vector2(-3, -2) }, uK: { value: new T.Vector3() }, uShow: { value: 1 }, uPart: { value: 0 }, uStep: { value: .2 }, uBeard: { value: 1 } };
+  const u = { uF: { value: new T.Vector2(-3, -2) }, uK: { value: new T.Vector3() }, uShow: { value: 1 }, uPart: { value: 0 }, uStep: { value: .2 }, uBeard: { value: 1 }, uGhost: { value: 0 }, uMe: { value: 0 }, uMeTex: { value: new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1) } };
   const skin = new T.MeshPhysicalMaterial({ roughness: .46, clearcoat: .2, clearcoatRoughness: .42 }); // a little glow, like skin after the hot towel
   const face = hook(skin.clone(), u,
-    'attribute float aSd,aLip,aBrow,aBeard;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;\n',
-    'vec3 transformed=position;vSd=aSd;vLip=aLip;vBrow=aBrow;vBeard=aBeard;vP=position;',
-    'uniform vec2 uF;uniform vec3 uK;uniform float uShow,uPart,uStep,uBeard;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;\n',
+    'attribute float aSd,aLip,aBrow,aBeard;attribute vec4 aUv;attribute vec2 aMw;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;varying vec4 vUv;varying vec2 vMw;\n',
+    'vec3 transformed=position;vSd=aSd;vLip=aLip;vBrow=aBrow;vBeard=aBeard;vP=position;vUv=aUv;vMw=aMw;',
+    'uniform vec2 uF;uniform vec3 uK;uniform float uShow,uPart,uStep,uBeard,uGhost,uMe;uniform sampler2D uMeTex;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;varying vec4 vUv;varying vec2 vMw;\n',
     `#include <color_fragment>
     float n=hh(floor(vP*135.)),n2=hh(floor(vP*90.)+9.),sd=hsd(vP);
     vec3 skinC=diffuseColor.rgb;
     float lipM=smoothstep(-.02,.22,vLip);
     skinC=mix(skinC,skinC*vec3(.80,.50,.50),lipM*.75);
     skinC*=1.-.4*smoothstep(.035,.0,abs(vP.y-.85*vP.x*vP.x+.565))*smoothstep(-.02,.12,vLip)*step(0.,vP.z);
+    float meM=0.; /* the person's own face, wrapped on from their photo; the far side of a turned face borrows from the near side */
+    if(uMe>.01){float w1=vMw.x,w2=vMw.y*(1.-w1);meM=clamp(w1+w2,0.,1.);vec3 tc=(texture2D(uMeTex,vUv.xy).rgb*w1+texture2D(uMeTex,vUv.zw).rgb*w2)/max(w1+w2,.001);skinC=mix(skinC,tc*uMe,meM);}
     float fw=fwidth(sd)*1.2+.0005,yy=vP.y+(n2-.5)*.012,fd,full;
     if(uK.x<.5)fd=clamp((yy+uK.y*smoothstep(.2,-.5,vP.z)-uF.x)/(uF.y-uF.x),0.,1.);
     else if(uK.x<1.5)fd=clamp((mix(vP.y+.22,sd,smoothstep(1.4,1.46,atan(abs(vP.x),vP.z)))+(n2-.5)*.012)/uK.y,0.,1.);
@@ -149,8 +151,8 @@ export function makeHead() {
     float fuzz=.86+.28*n;
     diffuseColor.rgb=mix(skinC,uHair*.62*fuzz*(1.-.3*smoothstep(.05,.0,sd)*full),cov*mix(.93,1.,smoothstep(.05,.0,sd)*full));
     diffuseColor.rgb=mix(diffuseColor.rgb,uBrd*.62*fuzz,bd*.86*mix(1.,step(n,bd*1.35),.45));
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.022,.012,.008),uHair*.4,.3)*fuzz,bw*.88);`, s => { // cut hair is matte: no skin shine where the hair shadow is painted
-      s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.92,max(cov,bd));').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-max(cov,bd);\n#endif');
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.022,.012,.008),uHair*.4,.3)*fuzz,bw*.88*(1.-meM));`, s => { // cut hair is matte: no skin shine where the hair shadow is painted
+      s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.92,max(cov,bd));').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-max(cov,bd);\n#endif').replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif(uGhost>.5){float ga=max(cov*.9,bd*.82),sh=smoothstep(-.11,.0,sd)*step(-.9,sd)*smoothstep(.3,.8,fd)*uShow*.3*(1.-ga);gl_FragColor=vec4(gl_FragColor.rgb*ga/max(ga+sh,.001),ga+sh);}'); // on a real photo only the painted hair shows, the 3D skin is see-through
     });
   const group = new T.Group(), head = new T.Mesh(g, face);
   head.castShadow = head.receiveShadow = true; group.add(head);
@@ -164,13 +166,13 @@ export function makeHead() {
   }
   eg.setAttribute('color', new T.Float32BufferAttribute(c, 3));
   const eyeM = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .18, clearcoat: 1, clearcoatRoughness: .04 }), lash = new T.MeshStandardMaterial({ color: '#0d0807', roughness: .7 });
-  const lids = [], lidG = new T.SphereGeometry(.128, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), lashG = new T.TorusGeometry(.128, .0075, 8, 40, Math.PI).rotateX(Math.PI / 2);
+  const lids = [], eyes = [], lidG = new T.SphereGeometry(.128, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), lashG = new T.TorusGeometry(.128, .0075, 8, 40, Math.PI).rotateX(Math.PI / 2);
   for (const s of [-1, 1]) {
     const e = new T.Group(); e.position.set(s * .275, -.03, faceZ(.275, -.03) - .062); e.scale.set(1.16, 1, 1); e.rotation.y = s * .1;
     const ball = new T.Mesh(eg, eyeM); ball.rotation.y = -s * .1; ball.receiveShadow = true;
     const up = new T.Group(); up.add(new T.Mesh(lidG, skin), new T.Mesh(lashG, lash)); up.rotation.x = -.2; up.rotation.z = -s * .07;
     const lo = new T.Mesh(lidG, skin); lo.rotation.x = Math.PI + .5;
-    e.add(ball, up, lo); group.add(e); lids.push(up);
+    e.add(ball, up, lo); group.add(e); lids.push(up); eyes.push(e);
   }
   /* ears */
   for (const s of [-1, 1]) {
@@ -193,8 +195,23 @@ export function makeHead() {
   const cape = new T.Mesh(cg, new T.MeshPhysicalMaterial({ color: '#1f3f94', roughness: .42, sheen: .6, sheenColor: '#7f9cff', sheenRoughness: .4, side: T.DoubleSide }));
   cape.position.z = -.1; cape.castShadow = cape.receiveShadow = true; group.add(cape);
 
+  /* photo mode: the 3D head turns invisible but still hides the hair behind it */
+  const hideM = new T.MeshBasicMaterial({ colorWrite: false }), block = [new T.Mesh(g, hideM), new T.Mesh(neck.geometry, hideM)]; block[1].position.z = -.1;
+  block.forEach(m => { m.renderOrder = -1; m.visible = false; group.add(m) });
+  let ghostOn = false, meOn = false; const vis = () => group.children.forEach(m => { if (m !== head) m.visible = block.includes(m) ? ghostOn : !ghostOn && !(meOn && eyes.includes(m)) });
+  const setGhost = on => { ghostOn = !!on; u.uGhost.value = on ? 1 : 0; face.transparent = !!on; face.needsUpdate = true; vis() };
+  /* wrap a photo of a real face onto the head: map(x,y,z,nx,ny,nz) says where each point of the head is in the photo and how squarely it faced the camera */
+  const setMe = (tex, map, gain = 1.15) => {
+    meOn = !!tex; u.uMe.value = tex ? gain : 0;
+    if (tex) { u.uMeTex.value = tex; const P = g.attributes.position, N = g.attributes.normal, A = g.attributes.aUv, M = g.attributes.aMw, D = g.attributes.aSd;
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), region = S(.47, .3, y) * S(-1.08, -.94, y) * S(-.02, -.1, D.getX(i)) * S(.74, .62, Math.abs(x)) * S(-.1, .15, z);
+        if (region <= 0) { M.setXY(i, 0, 0); continue } const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), a = map(x, y, z, nx, ny, nz), b = map(-x, y, z, -nx, ny, nz); A.setXYZW(i, a[0], a[1], b[0], b[1]); M.setXY(i, region * a[2], region * b[2]) }
+      A.needsUpdate = M.needsUpdate = true }
+    vis();
+  };
+  const at = (x, y) => { const P = g.attributes.position; let best = 1e9, k = 0; for (let i = 0; i < P.count; i++) { if (P.getZ(i) < -.1) continue; const e = (P.getX(i) - x) ** 2 + (P.getY(i) - y) ** 2; if (e < best) { best = e; k = i } } return [P.getX(k), P.getY(k), P.getZ(k)] }; // the point on the front of the head nearest to x,y
   let lastBeard = 'Clean'; const setBeard = kind => { const a = g.attributes.aBeard; if (kind === lastBeard) return; lastBeard = kind; const st = kind === 'Stubble' ? 'Full' : kind; for (let i = 0; i < dirs.length; i++) a.array[i] = dirs[i].z < -.06 ? -1 : beardSD(st, dirs[i], bare[i]); a.needsUpdate = true };
-  return { group, skin, face, u, lids, setBeard };
+  return { group, skin, face, u, lids, setBeard, setGhost, setMe, at };
 }
 const CAPE = [[.42, -1.2], [.5, -1.27], [.72, -1.38], [1.02, -1.52], [1.28, -1.76], [1.42, -2.2], [1.55, -3], [1.62, -3.8]];
 const capeR = y => { let i = 1; while (i < CAPE.length - 1 && y < CAPE[i][1]) i++; const [a, b] = [CAPE[i - 1], CAPE[i]]; return mix(a[0], b[0], clamp((y - a[1]) / (b[1] - a[1]))) };
