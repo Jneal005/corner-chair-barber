@@ -43,12 +43,12 @@
     <div id="modes" role="group" aria-label="Who is in the mirror"><button type="button" data-mode="3d" aria-pressed="true">3D model</button><button type="button" data-mode="photo" aria-pressed="false">On you</button><button type="button" data-mode="real" aria-pressed="false">Real photos</button></div>
     <div id="ask">
       <h2>See it on you</h2>
-      <p>Scan your face with the camera and flip through every style, like a real mirror.</p>
+      <p>Scan your face to build a 3D model of you, then spin it and try every style.</p>
       <div class="picks"><button class="cta" id="scan" type="button">Scan my face</button><label class="btn" for="pick">Choose a photo</label></div>
-      <ul><li>Face the camera, in good light.</li><li>Push your own hair back if you can.</li><li>Nothing leaves this device. No photo or video is uploaded.</li></ul>
+      <ul><li>The scan takes three pictures: front, then each side.</li><li>Use even, soft light on your face.</li><li>Nothing leaves this device. No photo or video is uploaded.</li></ul>
     </div>
     <div id="grain" aria-hidden="true"></div>
-    <p id="lost" hidden>Move your face into view</p>
+    <p id="coach" role="status"></p>
     <div id="tune"><button class="btn" id="scanb" type="button">Scan my face</button><label class="btn" for="pick">Use a photo</label><button class="btn" id="m3d" type="button">Make it 3D</button><button class="btn" id="fitb" type="button" aria-expanded="false" aria-controls="fits">Adjust fit</button>
       <div id="fits" hidden>
         <label for="zoom">Size</label><input type="range" id="zoom" min="-2" max="2" step="0.01" value="0">

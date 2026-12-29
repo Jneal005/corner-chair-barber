@@ -109,7 +109,7 @@ export function makeHead() {
     if (j < H && i < W) { const a = j * (W + 1) + i, b = a + W + 1; idx.push(a, b, a + 1, b, b + 1, a + 1) }
   }
   const g = new T.BufferGeometry(), f = (n, a, k) => g.setAttribute(n, new T.Float32BufferAttribute(a, k));
-  f('position', pos, 3); f('aSd', sd, 1); f('aLip', lip, 1); f('aBrow', br, 1); f('aBeard', new Float32Array(sd.length).fill(-1), 1); f('aUv', new Float32Array(sd.length * 4), 4); f('aMw', new Float32Array(sd.length * 2), 2);
+  f('position', pos, 3); f('aSd', sd, 1); f('aLip', lip, 1); f('aBrow', br, 1); f('aBeard', new Float32Array(sd.length).fill(-1), 1); f('aUv', new Float32Array(sd.length * 4), 4); f('aUv2', new Float32Array(sd.length * 2), 2); f('aMw', new Float32Array(sd.length * 3), 3);
   g.setIndex(idx); g.computeVertexNormals();
   const N = g.attributes.normal; // close the seam at the back
   for (let j = 0; j <= H; j++) { const a = j * (W + 1), b = a + W, n = V().fromBufferAttribute(N, a).add(V().fromBufferAttribute(N, b)).normalize(); N.setXYZ(a, n.x, n.y, n.z); N.setXYZ(b, n.x, n.y, n.z) }
@@ -117,17 +117,17 @@ export function makeHead() {
   const u = { uF: { value: new T.Vector2(-3, -2) }, uK: { value: new T.Vector3() }, uShow: { value: 1 }, uPart: { value: 0 }, uStep: { value: .2 }, uBeard: { value: 1 }, uGhost: { value: 0 }, uMe: { value: 0 }, uMeTex: { value: new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1) } };
   const skin = new T.MeshPhysicalMaterial({ roughness: .46, clearcoat: .2, clearcoatRoughness: .42 }); // a little glow, like skin after the hot towel
   const face = hook(skin.clone(), u,
-    'attribute float aSd,aLip,aBrow,aBeard;attribute vec4 aUv;attribute vec2 aMw;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;varying vec4 vUv;varying vec2 vMw;\n',
-    'vec3 transformed=position;vSd=aSd;vLip=aLip;vBrow=aBrow;vBeard=aBeard;vP=position;vUv=aUv;vMw=aMw;',
-    'uniform vec2 uF;uniform vec3 uK;uniform float uShow,uPart,uStep,uBeard,uGhost,uMe;uniform sampler2D uMeTex;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;varying vec4 vUv;varying vec2 vMw;\n',
+    'attribute float aSd,aLip,aBrow,aBeard;attribute vec4 aUv;attribute vec2 aUv2;attribute vec3 aMw;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;varying vec4 vUv;varying vec2 vUv2;varying vec3 vMw;\n',
+    'vec3 transformed=position;vSd=aSd;vLip=aLip;vBrow=aBrow;vBeard=aBeard;vP=position;vUv=aUv;vUv2=aUv2;vMw=aMw;',
+    'uniform vec2 uF;uniform vec3 uK;uniform float uShow,uPart,uStep,uBeard,uGhost,uMe;uniform sampler2D uMeTex;varying float vSd,vLip,vBrow,vBeard;varying vec3 vP;varying vec4 vUv;varying vec2 vUv2;varying vec3 vMw;\n',
     `#include <color_fragment>
     float n=hh(floor(vP*135.)),n2=hh(floor(vP*90.)+9.),sd=hsd(vP);
     vec3 skinC=diffuseColor.rgb;
     float lipM=smoothstep(-.02,.22,vLip);
     skinC=mix(skinC,skinC*vec3(.80,.50,.50),lipM*.75);
     skinC*=1.-.4*smoothstep(.035,.0,abs(vP.y-.85*vP.x*vP.x+.565))*smoothstep(-.02,.12,vLip)*step(0.,vP.z);
-    float meM=0.; /* the person's own face, wrapped on from their photo; the far side of a turned face borrows from the near side */
-    if(uMe>.01){float w1=vMw.x,w2=vMw.y*(1.-w1);meM=clamp(w1+w2,0.,1.);vec3 tc=(texture2D(uMeTex,vUv.xy).rgb*w1+texture2D(uMeTex,vUv.zw).rgb*w2)/max(w1+w2,.001);skinC=mix(skinC,tc*uMe,meM);}
+    float meM=0.; /* the person's own face, wrapped on from up to three pictures; each point leans on the picture that saw it most squarely */
+    if(uMe>.01){vec3 w=vMw*vMw*vMw;meM=clamp(max(vMw.x,max(vMw.y,vMw.z))*1.3,0.,1.);vec3 tc=(texture2D(uMeTex,vUv.xy).rgb*w.x+texture2D(uMeTex,vUv.zw).rgb*w.y+texture2D(uMeTex,vUv2).rgb*w.z)/max(w.x+w.y+w.z,.00001);skinC=mix(skinC,tc*uMe,meM);}
     float fw=fwidth(sd)*1.2+.0005,yy=vP.y+(n2-.5)*.012,fd,full;
     if(uK.x<.5)fd=clamp((yy+uK.y*smoothstep(.2,-.5,vP.z)-uF.x)/(uF.y-uF.x),0.,1.);
     else if(uK.x<1.5)fd=clamp((mix(vP.y+.22,sd,smoothstep(1.4,1.46,atan(abs(vP.x),vP.z)))+(n2-.5)*.012)/uK.y,0.,1.);
@@ -200,13 +200,13 @@ export function makeHead() {
   block.forEach(m => { m.renderOrder = -1; m.visible = false; group.add(m) });
   let ghostOn = false, meOn = false; const vis = () => group.children.forEach(m => { if (m !== head) m.visible = block.includes(m) ? ghostOn : !ghostOn && !(meOn && eyes.includes(m)) });
   const setGhost = on => { ghostOn = !!on; u.uGhost.value = on ? 1 : 0; face.transparent = !!on; face.needsUpdate = true; vis() };
-  /* wrap a photo of a real face onto the head: map(x,y,z,nx,ny,nz) says where each point of the head is in the photo and how squarely it faced the camera */
+  /* wrap a photo of a real face onto the head: map(x,y,z,nx,ny,nz) gives up to three views of each point of the head: where it is in each picture, and how squarely it faced the camera */
   const setMe = (tex, map, gain = 1.15) => {
     meOn = !!tex; u.uMe.value = tex ? gain : 0;
-    if (tex) { u.uMeTex.value = tex; const P = g.attributes.position, N = g.attributes.normal, A = g.attributes.aUv, M = g.attributes.aMw, D = g.attributes.aSd;
-      for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), region = S(.47, .3, y) * S(-1.08, -.94, y) * S(-.02, -.1, D.getX(i)) * S(.74, .62, Math.abs(x)) * S(-.1, .15, z);
-        if (region <= 0) { M.setXY(i, 0, 0); continue } const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), a = map(x, y, z, nx, ny, nz), b = map(-x, y, z, -nx, ny, nz); A.setXYZW(i, a[0], a[1], b[0], b[1]); M.setXY(i, region * a[2], region * b[2]) }
-      A.needsUpdate = M.needsUpdate = true }
+    if (tex) { u.uMeTex.value = tex; const P = g.attributes.position, N = g.attributes.normal, A = g.attributes.aUv, A2 = g.attributes.aUv2, M = g.attributes.aMw, D = g.attributes.aSd;
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), region = S(.47, .3, y) * S(-1.08, -.94, y) * S(-.02, -.1, D.getX(i)) * S(.76, .66, Math.abs(x)) * S(-.22, .02, z);
+        if (region <= 0) { M.setXYZ(i, 0, 0, 0); continue } const [a, b, c] = map(x, y, z, N.getX(i), N.getY(i), N.getZ(i)); A.setXYZW(i, a[0], a[1], b[0], b[1]); A2.setXY(i, c[0], c[1]); M.setXYZ(i, region * a[2], region * b[2], region * c[2]) }
+      A.needsUpdate = A2.needsUpdate = M.needsUpdate = true }
     vis();
   };
   const at = (x, y) => { const P = g.attributes.position; let best = 1e9, k = 0; for (let i = 0; i < P.count; i++) { if (P.getZ(i) < -.1) continue; const e = (P.getX(i) - x) ** 2 + (P.getY(i) - y) ** 2; if (e < best) { best = e; k = i } } return [P.getX(k), P.getY(k), P.getZ(k)] }; // the point on the front of the head nearest to x,y

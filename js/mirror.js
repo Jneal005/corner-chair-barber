@@ -105,7 +105,7 @@ async function makeStage(canvas) {
   const lights = () => { const g = s.ghost, m = !!s.meColor; rim.intensity = g ? 0 : m ? 1 : 1.7; rim2.intensity = g ? 0 : m ? .6 : 1; fill.intensity = g ? 1.15 : m ? .8 : 0; scene.environmentIntensity = g ? .3 : m ? .45 : .62; if (!g) key.intensity = m ? 1.6 : 2.5 };
   const ghost = on => { s.ghost = !!on; head.setGhost(on); if (on) s.angle = s.aim = 0; else { tone(); turn.scale.x = 1; track(null) } lights(); s.dirty = true; go() };
   /* the person's own face on the 3D head */
-  const capture = () => { scene.updateMatrixWorld(true); cam.updateMatrixWorld(); const M = turn.matrixWorld.clone(), VP = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), nm = new T.Matrix3().getNormalMatrix(M), cp = cam.position.clone(), W = canvas.clientWidth, H = canvas.clientHeight, v = new T.Vector3(), n = new T.Vector3(), d = new T.Vector3();
+  const capture = (angle = 0) => { turn.rotation.y = angle; scene.updateMatrixWorld(true); cam.updateMatrixWorld(); const M = turn.matrixWorld.clone(), VP = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), nm = new T.Matrix3().getNormalMatrix(M), cp = cam.position.clone(), W = canvas.clientWidth, H = canvas.clientHeight, v = new T.Vector3(), n = new T.Vector3(), d = new T.Vector3();
     return (x, y, z, nx, ny, nz) => { v.set(x, y, z).applyMatrix4(M); n.set(nx, ny, nz).applyMatrix3(nm).normalize(); d.copy(cp).sub(v).normalize(); const f = n.dot(d); v.applyMatrix4(VP); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, f] } };
   const meHead = (tex, map, color) => { head.setMe(tex, map); s.meColor = tex ? color : null; lights(); s.dirty = true; go() };
   /* light the hair like the photo: how bright, how warm, and which side the light comes from */
@@ -179,7 +179,7 @@ $('book').onclick = () => { store.set('cornerchair-look', { text: describe(look)
 
 
 /* ---------- three mirrors: the 3D model, your own photo, real photos ---------- */
-const me = $('me'), cam = $('cam'), fitP = { u: 0, v: 0, m: 1, m0: 1, tilt: 0, turn: 0, wide: 1, auto: false, pose: null, photo: false }, live = { on: false, id: 0, pose: null, seen: 0, lit: 0 }; let hasMe = false, calmT;
+const me = $('me'), cam = $('cam'), fitP = { u: 0, v: 0, m: 1, m0: 1, tilt: 0, turn: 0, wide: 1, auto: false, pose: null, photo: false }, live = { on: false, id: 0, views: [], hold: 0, sign: 0 }; let hasMe = false, calmT;
 /* turn what the face tracker found into where the 3D head should sit on screen */
 const rigFrom = (r, map, flip) => { const a = map(r.a), b = map(r.b), t = map(r.top), c = map(r.chin), yaw = flip ? -r.yaw : r.yaw, pitch = r.pitch - .155;
   return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, w: Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(.5, Math.cos(yaw)) * fitP.wide, h: Math.hypot(t[0] - c[0], t[1] - c[1]) / Math.max(.6, Math.cos(pitch)), yaw, pitch, roll: (flip ? -r.roll : r.roll) - fitP.tilt * Math.PI / 180 } };
@@ -218,21 +218,29 @@ let lastUrl; const pick = e => { const f = e.target.files[0]; e.target.value = '
 $('pick').onchange = pick;
 /* live scan: the camera runs like a mirror and the hair follows the head */
 const mapCam = ([x, y]) => { const c = $('view'), W = c.clientWidth, H = c.clientHeight, vw = cam.videoWidth, vh = cam.videoHeight, k = Math.max(W / vw, H / vh); return [W - ((x - vw / 2) * k + W / 2), (y - vh / 2) * k + H / 2] };
-const scanStep = async () => {
-  if (!live.on || cam.readyState < 2 || !cam.videoWidth) return; let r = null; try { r = await scan.read(cam, cam.videoWidth, cam.videoHeight, performance.now()) } catch { }
-  if (!live.on) return; const now = performance.now();
-  if (r) { const p = rigFrom(r, mapCam, true), q = live.pose, soft = q && now - live.seen < 500; live.pose = soft ? Object.fromEntries(Object.keys(p).map(k => [k, q[k] + (p[k] - q[k]) * .5])) : p; live.seen = now; stage.track(live.pose); $('lost').hidden = true;
-    if (now - live.lit > 2500) { live.lit = now; lightOf(cam, cam.videoWidth, cam.videoHeight, (r.top[0] + r.chin[0]) / 2, (r.top[1] + r.chin[1]) / 2, Math.hypot(r.top[0] - r.chin[0], r.top[1] - r.chin[1]), true) } }
-  else if (now - live.seen > 600) { stage.track({ ...(live.pose || { x: 0, y: 0, w: 1, h: 1, yaw: 0, pitch: 0, roll: 0 }), lost: true }); $('lost').hidden = false }
+const STEPS = ['Look straight at the camera', 'Slowly turn toward one shoulder', 'Now slowly turn toward the other shoulder'];
+const coach = t => { $('coach').textContent = t };
+const scanStep = async () => { // guided scan: three pictures (front and both sides), taken by themselves when the head is in place
+  if (!live.on || cam.readyState < 2 || !cam.videoWidth) return; let r = null; const vw = cam.videoWidth, vh = cam.videoHeight; try { r = await scan.read(cam, vw, vh, performance.now()) } catch { }
+  if (!live.on) return; const n = live.views.length, tag = `${n + 1} of 3: `;
+  if (!r) { live.hold = 0; coach('Move your face into view'); return }
+  const size = Math.hypot(r.top[0] - r.chin[0], r.top[1] - r.chin[1]) / vh, yaw = Math.abs(r.yaw);
+  if (size < .28) { live.hold = 0; coach('Come a little closer'); return }
+  const ok = n === 0 ? yaw < .1 && Math.abs(r.roll) < .2 : yaw > .4 && yaw < .8 && (n === 1 || Math.sign(r.yaw) === -live.sign);
+  coach(tag + (n > 0 && yaw >= .8 ? 'A little less' : STEPS[n])); if (!ok) { live.hold = 0; return }
+  if (++live.hold < 3) return; live.hold = 0; // steady for three looks in a row: take it
+  const c = document.createElement('canvas'); c.width = vw; c.height = vh; c.getContext('2d').drawImage(cam, 0, 0); live.views.push({ src: c, w: vw, h: vh, pose: r }); if (n === 1) live.sign = Math.sign(r.yaw);
+  const box = $('shotbox'); box.classList.remove('snap'); void box.offsetWidth; box.classList.add('snap');
+  if (live.views.length === 3) { const views = live.views; coach('Building your 3D head'); stopScan(true); fitP.photo = false; fitP.auto = false; try { await build3d(views, true) } catch (e) { console.info('Mirror: 3D head failed.', e.message); hasMe = false; document.body.classList.remove('hasme', 'auto'); say('The scan did not work. Try again in better light.') } }
 };
 const loop = async () => { if (!live.on) return; await scanStep(); if (live.on) live.id = requestAnimationFrame(loop) };
-const stopScan = quiet => { const was = live.on; live.on = false; cancelAnimationFrame(live.id); cam.srcObject?.getTracks().forEach(t => t.stop()); cam.srcObject = null; document.body.classList.remove('scan'); $('lost').hidden = true; $('scanb').textContent = 'Scan my face'; if (was && !quiet) { hasMe = fitP.photo; document.body.classList.toggle('hasme', hasMe); document.body.classList.toggle('auto', hasMe && fitP.auto); if (hasMe) { place(); light() } else stage?.track(null) } };
+const stopScan = quiet => { const was = live.on; live.on = false; cancelAnimationFrame(live.id); cam.srcObject?.getTracks().forEach(t => t.stop()); cam.srcObject = null; document.body.classList.remove('scan'); $('scanb').textContent = 'Scan my face'; if (was && !quiet) { hasMe = fitP.photo; document.body.classList.toggle('hasme', hasMe); document.body.classList.toggle('auto', hasMe && fitP.auto); if (hasMe) { place(); light() } else stage?.track(null) } };
 const startScan = async given => {
   if (!stage) return; if (me3d) { exit3d(true); stage.ghost(true) } $('wait').textContent = 'Getting the scan ready'; $('wait').hidden = false;
   try {
     const stream = given || await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } }, audio: false });
     cam.srcObject = stream; await cam.play(); await scan.ready();
-    live.on = true; live.pose = null; live.lit = 0; hasMe = true; document.body.classList.add('hasme', 'scan', 'auto'); stage.wide(1); $('scanb').textContent = 'Stop scan'; loop(); say('Scan is on. Turn your head and flip through the styles.');
+    live.on = true; live.views = []; live.hold = 0; live.sign = 0; hasMe = true; document.body.classList.remove('auto', 'noback'); document.body.classList.add('hasme', 'scan'); stage.track({ x: 0, y: 0, w: 1, h: 1, yaw: 0, pitch: 0, roll: 0, lost: true }); $('scanb').textContent = 'Stop scan'; coach('1 of 3: ' + STEPS[0]); loop(); say('Scan is on. Follow the three steps.');
   } catch (e) { cam.srcObject?.getTracks().forEach(t => t.stop()); cam.srcObject = null; say(e?.name === 'NotAllowedError' ? 'The camera was not allowed. You can choose a photo instead.' : 'The camera could not start here. You can choose a photo instead.') }
   $('wait').hidden = true;
 };
@@ -249,24 +257,32 @@ const warpOf = (src, dst, unit) => { // a smooth bend that carries each src poin
   return (x, y) => { x /= unit; y /= unit; let ox = wx[n] + wx[n + 1] * x + wx[n + 2] * y, oy = wy[n] + wy[n + 1] * x + wy[n + 2] * y; for (let i = 0; i < n; i++) { const u = U((x - S[i][0]) ** 2 + (y - S[i][1]) ** 2); ox += wx[i] * u; oy += wy[i] * u } return [ox, oy] };
 };
 let me3d = false, meTex = null;
-const exit3d = quiet => { if (!me3d) return; me3d = false; document.body.classList.remove('me3d'); $('m3d').textContent = 'Make it 3D'; stage.meHead(null); stage.wear(look, 'paint'); if (!quiet) { stage.ghost(true); stage.face(fitP.turn); place(); light() } };
-const enter3d = async () => {
-  if (!stage || me3d) return;
-  if (live.on) { const c = document.createElement('canvas'); c.width = cam.videoWidth; c.height = cam.videoHeight; c.getContext('2d').drawImage(cam, 0, 0); await usePhoto(c.toDataURL('image/jpeg', .92)) } // freeze the scan into a still
-  if (!fitP.auto || !fitP.pose) { say('I need a clear view of your face first.'); return }
-  stage.face(fitP.turn); place(); await new Promise(r => setTimeout(r, 60));
-  const w = me.naturalWidth, h = me.naturalHeight, g = stage.spot(), k = fitP.m * 2 * g.ry, cap = stage.capture(), P = fitP.pose.pts, fh = 1 / fitP.m;
-  const toPhoto = (sx, sy) => [(sx - g.cx) / k + fitP.u, (sy - g.cy) / k + fitP.v];
-  const warp = warpOf(FEAT.map(([, x, y]) => { const q = stage.at(x, y), s = cap(q[0], q[1], q[2], 0, 0, 1); return toPhoto(s[0], s[1]) }), FEAT.map(([i]) => P[i]), fh);
-  const map = (x, y, z, nx, ny, nz) => { const s = cap(x, y, z, nx, ny, nz), q = toPhoto(s[0], s[1]), o = warp(q[0], q[1]), f = Math.min(1, Math.max(0, (s[2] - .12) / .38)); return [o[0] / w, 1 - o[1] / h, f * f * (3 - 2 * f)] };
-  const sc = Math.min(1, 1024 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(me, 0, 0, c.width, c.height);
-  const rs = [], gs = [], bs = [], rad = Math.max(2, Math.round(fh * sc * .035)); // skin tone: the middle value from the cheeks and the bridge of the nose
-  for (const i of [50, 280, 6, 205, 425]) { const d = x.getImageData(Math.round(P[i][0] * sc) - rad, Math.round(P[i][1] * sc) - rad, rad * 2, rad * 2).data; for (let j = 0; j < d.length; j += 4) { rs.push(d[j]); gs.push(d[j + 1]); bs.push(d[j + 2]) } }
+const exit3d = quiet => { if (!me3d) return; me3d = false; document.body.classList.remove('me3d', 'noback'); $('m3d').textContent = 'Make it 3D'; stage.meHead(null); stage.wear(look, 'paint'); if (!fitP.photo) { hasMe = false; document.body.classList.remove('hasme', 'auto') } if (!quiet) { stage.ghost(true); if (hasMe) { stage.face(fitP.turn); place(); light() } } };
+/* build the head from one picture, or from the three pictures of a scan (front and both sides) */
+const build3d = async (views, scanned) => {
+  const cv = $('view'), cw = cv.clientWidth, ch = cv.clientHeight, keep = [fitP.wide, fitP.tilt]; if (scanned) { fitP.wide = 1; fitP.tilt = 0 }
+  const cells = views.map(v => { const sc = Math.min(1, 800 / Math.max(v.w, v.h)); return { sc, w: Math.round(v.w * sc), h: Math.round(v.h * sc), x: 0 } }); let aw = 0; cells.forEach(c => { c.x = aw; aw += c.w }); const ah = Math.max(...cells.map(c => c.h));
+  const at = document.createElement('canvas'); at.width = aw; at.height = ah; const ax = at.getContext('2d', { willReadFrequently: true }); views.forEach((v, i) => ax.drawImage(v.src, cells[i].x, 0, cells[i].w, cells[i].h));
+  let first = null; const maps = views.map((v, i) => { // put the 3D head where the face is in this picture, then note where every point of the head lands
+    const k = Math.min(cw / v.w, ch / v.h) * .8, ox = cw / 2 - v.w * k / 2, oy = ch / 2 - v.h * k / 2, p = rigFrom(v.pose, ([x, y]) => [ox + x * k, oy + y * k], false); first ||= p; stage.track(p);
+    const cap = stage.capture(scanned ? 0 : fitP.turn), fh = Math.hypot(v.pose.top[0] - v.pose.chin[0], v.pose.top[1] - v.pose.chin[1]), toPhoto = (sx, sy) => [(sx - ox) / k, (sy - oy) / k], c = cells[i];
+    const warp = warpOf(FEAT.map(([, x, y]) => { const q = stage.at(x, y), s = cap(q[0], q[1], q[2], 0, 0, 1); return toPhoto(s[0], s[1]) }), FEAT.map(([j]) => v.pose.pts[j]), fh);
+    return (x, y, z, nx, ny, nz) => { const s = cap(x, y, z, nx, ny, nz), q = toPhoto(s[0], s[1]), o = warp(q[0], q[1]), f = Math.min(1, Math.max(0, (s[2] - .15) / .4)); return [(c.x + o[0] * c.sc) / aw, 1 - o[1] * c.sc / ah, f * f * (3 - 2 * f)] } });
+  const none = [0, 0, 0], map = (x, y, z, nx, ny, nz) => { // one slot per picture; a single photo fills its second slot from the other side of the face, so a turned head still gets both cheeks
+    if (maps.length > 1) return [maps[0](x, y, z, nx, ny, nz), maps[1](x, y, z, nx, ny, nz), maps[2] ? maps[2](x, y, z, nx, ny, nz) : none];
+    const b = maps[0](-x, y, z, -nx, ny, nz); b[2] *= .8; return [maps[0](x, y, z, nx, ny, nz), b, none] };
+  const v0 = views[0], c0 = cells[0], P = v0.pose.pts, fh0 = Math.hypot(v0.pose.top[0] - v0.pose.chin[0], v0.pose.top[1] - v0.pose.chin[1]), rs = [], gs = [], bs = [], rad = Math.max(2, Math.round(fh0 * c0.sc * .035)); // skin tone: the middle value from the cheeks and the bridge of the nose
+  for (const i of [50, 280, 6, 205, 425]) { const d = ax.getImageData(Math.round(c0.x + P[i][0] * c0.sc) - rad, Math.round(P[i][1] * c0.sc) - rad, rad * 2, rad * 2).data; for (let j = 0; j < d.length; j += 4) { rs.push(d[j]); gs.push(d[j + 1]); bs.push(d[j + 2]) } }
   const mid = a => a.sort((p, q) => p - q)[a.length >> 1] / 255, color = new T.Color().setRGB(mid(rs), mid(gs), mid(bs), T.SRGBColorSpace).multiplyScalar(1.15);
-  meTex?.dispose(); meTex = new T.CanvasTexture(c); meTex.colorSpace = T.SRGBColorSpace; meTex.anisotropy = 4;
-  const p = rigFrom(fitP.pose, v => v, false), ratio = Math.min(1.14, Math.max(.88, (p.w / 1.392) / (p.h / 1.484)));
+  meTex?.dispose(); meTex = new T.CanvasTexture(at); meTex.colorSpace = T.SRGBColorSpace; meTex.anisotropy = 4;
+  const ratio = Math.min(1.14, Math.max(.88, (first.w / 1.392) / (first.h / 1.484))); [fitP.wide, fitP.tilt] = keep;
   stage.ghost(false); stage.meHead(meTex, map, color); stage.wear(look, 'paint'); stage.wide(ratio); stage.face(-.42);
-  me3d = true; document.body.classList.add('me3d'); $('m3d').textContent = 'Back to my photo'; say('This is you in 3D. Drag to spin, then try the styles.');
+  me3d = true; hasMe = true; document.body.classList.add('hasme', 'me3d'); document.body.classList.toggle('noback', !!scanned); $('m3d').textContent = 'Back to my photo'; say('This is you in 3D. Drag to spin, then try the styles.');
+};
+const enter3d = async () => {
+  if (!stage || me3d || live.on) return;
+  if (!fitP.auto || !fitP.pose) { say('I need a clear view of your face first.'); return }
+  await build3d([{ src: me, w: me.naturalWidth, h: me.naturalHeight, pose: fitP.pose }], false);
 };
 $('m3d').onclick = () => me3d ? exit3d() : enter3d().catch(() => say('That did not work on this picture. Try another one.'));
 $('zoom').oninput = e => { fitP.m = fitP.m0 * 2 ** +e.target.value; place(); adjusting() };

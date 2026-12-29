@@ -138,3 +138,12 @@ body.me3d[data-mode=photo] .ring{display:block}body.me3d[data-mode=photo] #turns
 body.me3d #shotbox,body.me3d #guide,body.me3d #grain,body.me3d #fitb,body.me3d #fits{display:none!important}
 body.me3d[data-mode=photo].hasme #view{filter:none;touch-action:pan-y;cursor:grab}
 @media(max-width:760px){body.me3d[data-mode=photo] #turns{bottom:58px}}
+
+/* guided scan: the camera view with one instruction at a time */
+#coach{display:none;position:absolute;left:50%;top:70px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:12px 20px;background:var(--night);border:2px solid #fff;font-weight:700;font-size:20px;text-align:center;z-index:3}
+body.scan #coach{display:block}body.scan #view,body.scan #m3d,body.scan #fitb,body.scan #fits,body.scan .arrow{display:none!important}
+body.noback #m3d{display:none!important}
+#shotbox.snap::after{content:"";position:absolute;inset:0;background:#fff;animation:snap .45s ease-out both;pointer-events:none}
+@keyframes snap{from{opacity:.85}to{opacity:0}}
+@media(max-width:760px){#coach{top:54px;font-size:17px;padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){#shotbox.snap::after{display:none}}
