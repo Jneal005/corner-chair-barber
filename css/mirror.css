@@ -147,3 +147,26 @@ body.noback #m3d{display:none!important}
 @keyframes snap{from{opacity:.85}to{opacity:0}}
 @media(max-width:760px){#coach{top:54px;font-size:17px;padding:8px 12px}}
 @media(prefers-reduced-motion:reduce){#shotbox.snap::after{display:none}}
+
+/* before and after: drag the white line across the photo to compare */
+#ba,#savep,#hint{display:none}
+body[data-mode=photo].hasme:not(.scan):not(.me3d) #ba,body[data-mode=photo].hasme:not(.scan):not(.me3d) #savep{display:block}
+body[data-mode=photo].hasme:not(.scan):not(.me3d) #view{clip-path:inset(0 0 0 calc(var(--ba,0)*1%))}
+#ba{position:absolute;top:0;bottom:0;left:clamp(24px,calc(var(--ba,0)*1%),calc(100% - 24px));width:48px;margin-left:-24px;cursor:ew-resize;touch-action:none;z-index:2}
+#ba::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(11,20,40,.45)}
+#ba i{position:absolute;left:50%;top:74%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;color:var(--night);display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.45);transition:transform .16s var(--ease-out)}
+#ba:active i{transform:scale(.94)}
+#ba:focus-visible{outline:none}#ba:focus-visible i{outline:3px solid var(--red);outline-offset:3px}
+#ba span{position:absolute;top:74px;padding:5px 10px;background:rgba(11,20,40,.88);font-weight:700;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .2s ease;pointer-events:none}
+#ba .l{right:calc(50% + 10px)}#ba .r{left:calc(50% + 10px)}
+.floor.cmp #ba span{opacity:1}
+#savep{position:absolute;right:16px;top:74px;min-height:44px;padding:0 14px;border:0;background:rgba(11,20,40,.9);color:#fff;font:inherit;font-weight:700;z-index:3}
+.floor.cmp #savep{opacity:0;pointer-events:none}
+#hint{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:8px 14px;background:var(--night);border:2px solid #fff;font-weight:700;font-size:15px;text-align:center;z-index:4;pointer-events:none}
+body[data-mode=photo].hasme:not(.scan):not(.me3d) .floor.tip #hint{display:block}
+@media(hover:hover) and (pointer:fine){#savep:hover{background:#3654a0}}
+@media(max-width:760px){
+  body[data-mode=photo].hasme:not(.me3d) .arrow{display:none} /* on a phone you swipe instead, which leaves room for the compare line */
+  #hint span{display:none}#tag{z-index:3}#ba i{top:46%}#ba span{top:92px}#savep{right:0;top:46px}#hint{bottom:auto;top:92px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){#ba i,#ba span{transition:none}}

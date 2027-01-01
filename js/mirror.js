@@ -124,7 +124,7 @@ async function makeStage(canvas) {
     const keep = { ...look }, gl = s.gl; if (l) wear(l); s.gl = pose?.[3] ?? 2; const a = s.angle, pr = r.getPixelRatio(), pop = s.pop; s.angle = angle ?? a; s.pop = 1; const bl = s.blink; s.blink = 0; const lag = sway.uLag.value.clone(), fl = sway.uFlare.value; sway.uLag.value.set(pose ? pose[0] : 0, pose ? pose[1] : 0); sway.uFlare.value = pose ? pose[2] : 0; r.setPixelRatio(1); r.setSize(w, h, false); frameUp(w, h, view); draw();
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(canvas, 0, 0); s.angle = a; s.pop = pop; s.blink = bl; sway.uLag.value.copy(lag); sway.uFlare.value = fl; r.setPixelRatio(pr); if (l) wear(keep); s.gl = gl; if (was) { head.setGhost(true); turn.scale.x = sx; s.angle = s.aim; rig.position.copy(held[0]); rig.quaternion.copy(held[1]); rig.scale.copy(held[2]); turn.position.y = held[3]; turn.visible = held[4] } fit(); draw(); return type ? c.toDataURL(type, q) : c;
   };
-  return { wear, shot, ghost, spot, tone, wide, track, capture, meHead, at: head.at, face: a => { const full = Math.PI * 2; s.aim = a + Math.round((s.aim - a) / full) * full; go() }, nudge: a => { s.aim += a; go() }, pop: () => { if (!calm.matches) { s.pop = .955; go() } } };
+  return { wear, shot, ghost, spot, tone, wide, track, capture, meHead, grab: () => { draw(); return canvas }, at: head.at, face: a => { const full = Math.PI * 2; s.aim = a + Math.round((s.aim - a) / full) * full; go() }, nudge: a => { s.aim += a; go() }, pop: () => { if (!calm.matches) { s.pop = .955; go() } } };
 }
 
 /* ---------- controls ---------- */
@@ -213,10 +213,34 @@ const usePhoto = async src => {
   if (box) { const hx = box.top[0] + (box.top[0] - box.chin[0]) * .05, hy = box.top[1] + (box.top[1] - box.chin[1]) * .05; Object.assign(fitP, { u: (hx + box.chin[0]) / 2, v: (hy + box.chin[1]) / 2, m: .8 / Math.hypot(hx - box.chin[0], hy - box.chin[1]) }) } // found the face: the hair fits itself
   else Object.assign(fitP, { u: w / 2, v: h * .43, m: 1 / (h * .5) });
   fitP.m0 = fitP.m; fitP.tilt = fitP.turn = 0; fitP.wide = 1; $('zoom').value = $('tilt').value = $('turnr').value = 0; $('wide').value = 1; stage?.wide(1); stage?.face(0); hasMe = true; document.body.classList.add('hasme'); place(); light(); adjusting();
-  say(box ? 'Found your face. Flip through the styles.' : 'No face found. Drag and size the photo so your face fills the outline.');
+  $('fits').hidden = !!box; $('fitb').setAttribute('aria-expanded', !box); sweep(); tip();
+  say(box ? 'Found your face. Swipe or use the arrows to change style.' : 'No face found. Drag and size the photo so your face fills the outline.');
 };
 let lastUrl; const pick = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (!f.type.startsWith('image/')) { say('That file is not a picture.'); return } if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(f); usePhoto(lastUrl).catch(() => say('That picture would not open. Try another one.')) };
 $('pick').onchange = pick;
+/* before and after: the white line wipes the new hair off the photo */
+const floor = document.querySelector('.floor'), ba = $('ba'); let baRaf = 0, tipT;
+const setBa = v => { v = Math.min(100, Math.max(0, v)); floor.style.setProperty('--ba', v); floor.classList.toggle('cmp', v > 3); ba.setAttribute('aria-valuenow', Math.round(v)); ba.setAttribute('aria-valuetext', v < 3 ? 'New hair showing' : v > 97 ? 'Your photo as it was' : Math.round(v) + ' percent of your photo as it was') };
+function sweep() { cancelAnimationFrame(baRaf); if (calm.matches) { setBa(0); return } const t0 = performance.now() + 350, f = t => { const k = Math.min(1, Math.max(0, (t - t0) / 1200)); setBa(100 * (1 - k) ** 3); if (k < 1) baRaf = requestAnimationFrame(f) }; setBa(100); baRaf = requestAnimationFrame(f) } // a new photo starts bare, then the hair wipes on
+function tip() { floor.classList.add('tip'); clearTimeout(tipT); tipT = setTimeout(() => floor.classList.remove('tip'), 6000) }
+{ let held = false; const at = e => { const r = floor.getBoundingClientRect(); setBa((e.clientX - r.left) / r.width * 100) };
+  ba.addEventListener('pointerdown', e => { held = true; cancelAnimationFrame(baRaf); floor.classList.remove('tip'); ba.setPointerCapture(e.pointerId); at(e) });
+  ba.addEventListener('pointermove', e => { if (held) at(e) }); const off = () => { held = false }; ba.addEventListener('pointerup', off); ba.addEventListener('pointercancel', off);
+  ba.addEventListener('keydown', e => { const now = +ba.getAttribute('aria-valuenow'), v = { ArrowLeft: now - 5, ArrowRight: now + 5, Home: 0, End: 100 }[e.key]; if (v != null) { e.preventDefault(); cancelAnimationFrame(baRaf); setBa(v) } }) }
+/* one finished picture: the photo, the hair and the shop name */
+const picture = () => {
+  const v = $('view'), w = v.clientWidth, h = v.clientHeight, sc = Math.min(3, Math.max(2, devicePixelRatio || 1)), g = stage.spot(), k = fitP.m * 2 * g.ry, flat = fitP.auto || !fitP.tilt;
+  const all = document.createElement('canvas'); all.width = Math.round(w * sc); all.height = Math.round(h * sc); const x = all.getContext('2d');
+  x.fillStyle = '#0a1122'; x.fillRect(0, 0, all.width, all.height); x.save(); x.scale(sc, sc); x.translate(g.cx, g.cy); x.rotate((fitP.auto ? 0 : fitP.tilt) * Math.PI / 180); x.scale(k, k); x.translate(-fitP.u, -fitP.v); x.drawImage(me, 0, 0); x.restore();
+  x.drawImage(stage.grab(), 0, 0, all.width, all.height);
+  const l = flat ? Math.max(0, g.cx - fitP.u * k) : 0, t = flat ? Math.max(0, g.cy - fitP.v * k) : 0, r = flat ? Math.min(w, g.cx + (me.naturalWidth - fitP.u) * k) : w, b = flat ? Math.min(h, g.cy + (me.naturalHeight - fitP.v) * k) : h; // trim to the photo itself
+  const out = document.createElement('canvas'); out.width = Math.max(1, Math.round((r - l) * sc)); out.height = Math.max(1, Math.round((b - t) * sc)); const o = out.getContext('2d'); o.drawImage(all, -Math.round(l * sc), -Math.round(t * sc));
+  const f = Math.max(14, Math.round(out.height * .045)), words = 'CORNER CHAIR  /  ' + styleOf(look.style).name.toUpperCase(); o.font = `800 ${f}px ${getComputedStyle($('name')).fontFamily}`; o.textBaseline = 'middle';
+  const tw = o.measureText(words).width; o.fillStyle = 'rgba(11,20,40,.88)'; o.fillRect(0, out.height - f * 1.9, tw + f * 1.2, f * 1.9); o.fillStyle = '#fff'; o.fillText(words, f * .6, out.height - f * .9);
+  return out;
+};
+$('savep').onclick = () => { if (!stage || !hasMe) return; let c; try { c = picture() } catch { say('That picture could not be saved.'); return }
+  c.toBlob(b => { if (!b) { say('That picture could not be saved.'); return } const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = `corner-chair-${look.style}.jpg`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); say('Picture saved. Look in your downloads.') }, 'image/jpeg', .92) };
 /* live scan: the camera runs like a mirror and the hair follows the head */
 const mapCam = ([x, y]) => { const c = $('view'), W = c.clientWidth, H = c.clientHeight, vw = cam.videoWidth, vh = cam.videoHeight, k = Math.max(W / vw, H / vh); return [W - ((x - vw / 2) * k + W / 2), (y - vh / 2) * k + H / 2] };
 const STEPS = ['Look straight at the camera', 'Slowly turn toward one shoulder', 'Now slowly turn toward the other shoulder'];
@@ -294,19 +318,21 @@ $('fitb').onclick = () => { const o = $('fits').hidden; $('fits').hidden = !o; $
 { /* drag to move the photo, pinch or scroll to size it */
   const c = $('view'), pts = new Map(); let gap = 0;
   const span = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) };
-  c.addEventListener('pointerdown', e => { if (mode !== 'photo' || !hasMe || me3d) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.setPointerCapture(e.pointerId); if (pts.size === 2) gap = span(); adjusting() });
+  const moving = () => !$('fits').hidden; // Adjust fit open: a drag moves the photo. Closed: a swipe changes the style
+  c.addEventListener('pointerdown', e => { if (mode !== 'photo' || !hasMe || me3d) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); c.setPointerCapture(e.pointerId); if (pts.size === 2) gap = span(); if (moving() || pts.size === 2) adjusting() });
   c.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p || mode !== 'photo') return; const k = fitP.m * 2 * stage.spot().ry, dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (pts.size === 1) { fitP.u -= dx / k; fitP.v -= dy / k; place(); adjusting() } else if (pts.size === 2) { const g = span(); if (gap > 0) zoomBy(g / gap); gap = g } });
-  const up = e => { pts.delete(e.pointerId) }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    if (pts.size === 1) { if (!moving()) return; fitP.u -= dx / k; fitP.v -= dy / k; place(); adjusting() } else if (pts.size === 2) { const g = span(); if (gap > 0) zoomBy(g / gap); gap = g } });
+  const up = e => { pts.delete(e.pointerId) }; c.addEventListener('pointercancel', up);
+  c.addEventListener('pointerup', e => { const p = pts.get(e.pointerId), one = pts.size === 1; up(e); if (!p || !one || moving()) return; const dx = e.clientX - p.x0, dy = e.clientY - p.y0; if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1) });
   c.addEventListener('wheel', e => { if (mode !== 'photo' || !hasMe || me3d) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.06 : 1 / 1.06) }, { passive: false });
-  c.addEventListener('keydown', e => { if (mode !== 'photo' || !hasMe || me3d) return; const d = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (d) { e.preventDefault(); e.stopImmediatePropagation(); const k = fitP.m * 2 * stage.spot().ry; fitP.u += d[0] * 6 / k; fitP.v += d[1] * 6 / k; place(); adjusting() } }, true);
+  c.addEventListener('keydown', e => { if (mode !== 'photo' || !hasMe || me3d) return; const d = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (d && !moving()) { e.stopImmediatePropagation(); if (d[0]) { e.preventDefault(); step(-d[0]) } return } if (d) { e.preventDefault(); e.stopImmediatePropagation(); const k = fitP.m * 2 * stage.spot().ry; fitP.u += d[0] * 6 / k; fitP.v += d[1] * 6 / k; place(); adjusting() } }, true);
   c.addEventListener('fit', place);
 }
 const setMode = m => {
   mode = m; store.set('cornerchair-mode', m); document.body.dataset.mode = m;
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
   if (m !== '3d') open(tabs[0]); if (m === 'photo' && $('t-you').getAttribute('aria-selected') === 'true') open(tabs[0]);
-  $('view').setAttribute('aria-label', m === 'photo' ? 'Your photo with the chosen hair on it. Drag, or use the arrow keys, to move the photo.' : 'Your character in 3D. Drag, or use the left and right arrow keys, to turn the head.');
+  $('view').setAttribute('aria-label', m === 'photo' ? 'Your photo with the chosen hair on it. Swipe, or use the left and right arrow keys, to change the style.' : 'Your character in 3D. Drag, or use the left and right arrow keys, to turn the head.');
   if (m !== 'photo') stopScan(); exit3d(true);
   if (stage) { stage.ghost(m === 'photo'); if (m === '3d') stage.face(-.42); else if (m === 'photo' && hasMe) { stage.wide(fitP.auto ? 1 : fitP.wide); stage.face(fitP.turn); light() } place() }
   show();
@@ -316,5 +342,5 @@ document.body.dataset.mode = mode;
 
 show(); slots();
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy 3D work
-try { $('flat').hidden = false; const s = await makeStage($('view')); s.wear(look); stage = s; $('flat').hidden = true; document.body.classList.add('live'); window.mirror = { sway, face: stage.face, wear: stage.wear, shot: stage.shot, START, STYLES, setMode, usePhoto, fitP, place, light, spot: stage.spot, startScan, stopScan, scanStep, live, enter3d, exit3d }; setMode(mode) } catch (e) { console.info('Mirror: showing still pictures instead.', e.message);  $('flat').hidden = false; $('view').hidden = true; $('turns').hidden = true; document.body.classList.add('no3d'); if (mode === 'photo') mode = '3d'; setMode(mode) }
+try { $('flat').hidden = false; const s = await makeStage($('view')); s.wear(look); stage = s; $('flat').hidden = true; document.body.classList.add('live'); window.mirror = { sway, face: stage.face, wear: stage.wear, shot: stage.shot, START, STYLES, setMode, usePhoto, fitP, place, picture, setBa, light, spot: stage.spot, startScan, stopScan, scanStep, live, enter3d, exit3d }; setMode(mode) } catch (e) { console.info('Mirror: showing still pictures instead.', e.message);  $('flat').hidden = false; $('view').hidden = true; $('turns').hidden = true; document.body.classList.add('no3d'); if (mode === 'photo') mode = '3d'; setMode(mode) }
 $('wait').hidden = true;
