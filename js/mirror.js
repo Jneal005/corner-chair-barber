@@ -33,7 +33,7 @@ const describe = l => {
 /* ---------- 3D stage ---------- */
 let stage = null;
 async function makeStage(canvas) {
-  const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(Math.max((devicePixelRatio || 1) * 1.5, 2), 2.5)); // drawn finer than the screen, then shrunk, so strands stay thin and smooth
   r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setClearColor(0, 0);
   r.debug.checkShaderErrors = false; // checking makes the browser stop and wait
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .5, 40), turn = new T.Group(), rig = new T.Group(); scene.add(rig); rig.add(turn);
@@ -67,23 +67,24 @@ async function makeStage(canvas) {
   const kick = () => { if (!calm.matches) { ph.v1 += 1.6; ph.v2 -= 1; ph.fl = .04 } }; // new hair drops in and settles
   const wear = (l, what) => {
     const L = { ...l, length: lengthOf(l) || 'Medium' };
-    if (what !== 'paint' && what !== 'beard') { const old = hair; hair = growHair(L, head.u); turn.add(hair); wipe(old); kick(); if (!calm.matches) s.gl = -.35 }
+    if (what !== 'paint' && what !== 'beard') { const old = hair; hair = growHair(L, head.u); turn.add(hair); wipe(old); kick(); s.topAim = new T.Box3().setFromObject(hair).max.y; if (!isFinite(s.topAim)) s.topAim = 0; s.topAim = Math.max(s.topAim, 1 + ({ hightop: .62, afro: .42, frohawk: .34, twisthawk: .3, spikes: .16, curls: .14 }[L.style] || 0)); /* fur styles grow past their mesh, so they get a set height */ if (s.top == null || calm.matches) s.top = s.topAim; s.fit?.(); if (!calm.matches) s.gl = -.35 }
     const faded = l.style !== 'bald' && l.side !== 'Full', key = l.beard + faded;
     if (key !== beardKey) { beardKey = key; const old = beard; beard = growBeard(l.beard, faded); if (beard) turn.add(beard); wipe(old); head.setBeard(l.beard); head.u.uBeard.value = l.beard === 'Stubble' ? .62 : 1 }
     paint.uHair.value.set(COLORS[l.color]); paint.uTips.value = l.tips === 'None' ? 0 : 1; paint.uTip.value.set(COLORS[l.tips === 'None' ? l.color : l.tips]); paint.uBrd.value.set(COLORS[l.beardColor === 'Match' ? l.color : l.beardColor]);
     head.skin.color.set(SKINS[l.skin]); head.face.color.set(SKINS[l.skin]); if (s.meColor) { head.skin.color.copy(s.meColor); head.face.color.copy(s.meColor) } s.dirty = true; go();
   };
-  const frameUp = (w, h, view) => { cam.aspect = w / h; const hh = view?.h || 2.12, need = Math.max(hh, (view?.w || 1.62) / cam.aspect), y = view?.y ?? -.28; if (!view) { s.need = need; s.cy = y } cam.position.set(0, y + .25, need / Math.tan(12 * Math.PI / 180)); cam.lookAt(0, y, 0); cam.updateProjectionMatrix() };
+  const frameUp = (w, h, view) => { cam.aspect = w / h; const lift = view || s.ghost ? 0 : Math.max(0, (s.top ?? 0) - 1) / 1.68, hh = view?.h || 1.66 + lift, need = Math.max(hh, (view?.w || 1.5) / cam.aspect), y = view?.y ?? -.13 + lift; /* tall styles pull the camera back so the top is never cut off */ if (!view) { s.need = need; s.cy = y } cam.position.set(0, y + .25, need / Math.tan(12 * Math.PI / 180)); cam.lookAt(0, y, 0); cam.updateProjectionMatrix() };
   const draw = () => { turn.rotation.y = s.angle; const p = s.pop;
     glints.forEach((g, i) => { const t = s.gl - i * .2, k = t > 0 && t < 1 ? Math.sin(Math.PI * t) ** 1.5 : 0, q = g.position, f = Math.min(1, Math.max(0, ((q.z * Math.cos(s.angle) - q.x * Math.sin(s.angle)) / q.length() - .1) / .4)), v = k * f; g.visible = v > .01; g.scale.setScalar(.06 + .5 * v); g.material.rotation = t * 1.1 * (i ? -1 : 1); g.material.opacity = Math.min(1, v * 1.5) }); if (hair) hair.scale.set(p, p, p); head.lids.forEach(l => { l.rotation.x = -.2 + .82 * s.blink }); r.render(scene, cam) };
-  const fit = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; r.setSize(w, h, false); frameUp(w, h); s.dirty = true; go() };
+  const fit = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; r.setSize(w, h, false); frameUp(w, h); s.dirty = true; go() }; s.fit = fit;
   let slow = 0;
   const tick = t => {
     raf = 0; const gap = t - last, dt = Math.min(50, gap || 16); last = t; let more = false;
-    if (gap > 38 && gap < 250) { if (++slow > 14 && r.getPixelRatio() > .8) { slow = 0; r.setPixelRatio(Math.max(.8, r.getPixelRatio() * .8)); r.setSize(canvas.clientWidth, canvas.clientHeight, false) } } else if (gap < 30) slow = Math.max(0, slow - 1); // weaker devices get a slightly softer picture instead of a jerky one
+    if (gap > 38 && gap < 250) { if (++slow > 14 && r.getPixelRatio() > 1) { slow = 0; r.setPixelRatio(Math.max(1, r.getPixelRatio() * .8)); r.setSize(canvas.clientWidth, canvas.clientHeight, false) } } else if (gap < 30) slow = Math.max(0, slow - 1); // weaker devices get a slightly softer picture instead of a jerky one
     if (Math.abs(s.aim - s.angle) > .0008) { s.angle += (s.aim - s.angle) * (calm.matches ? 1 : 1 - Math.exp(-dt / 85)); more = true } else s.angle = s.aim;
     if (s.pop < 1) { s.pop = Math.min(1, s.pop + (1 - s.pop) * (1 - Math.exp(-dt / 55)) + .0004); more = true }
     if (s.gl < 1.2) { s.gl += dt / 800; more = true }
+    if (s.topAim != null && Math.abs(s.topAim - s.top) > .003) { s.top += (s.topAim - s.top) * (1 - Math.exp(-dt / 140)); frameUp(canvas.clientWidth, canvas.clientHeight); more = true }
     if (s.shut) { s.blink += dt / 75 * s.shut; if (s.blink >= 1) { s.blink = 1; s.shut = -1 } if (s.blink <= 0) { s.blink = 0; s.shut = 0 } more = true }
     if (calm.matches) { sway.uLag.value.set(0, 0); sway.uFlare.value = 0 } else if (physics(dt)) more = true;
     if (more || s.dirty) { s.dirty = false; draw() } if (more) go();
@@ -103,7 +104,7 @@ async function makeStage(canvas) {
   wipe(warm, true); // keep the prepared effects so later styles appear without a pause
   new ResizeObserver(() => { fit(); canvas.dispatchEvent(new Event('fit')) }).observe(canvas); fit();
   const lights = () => { const g = s.ghost, m = !!s.meColor; rim.intensity = g ? 0 : m ? 1 : 1.7; rim2.intensity = g ? 0 : m ? .6 : 1; fill.intensity = g ? 1.15 : m ? .8 : 0; scene.environmentIntensity = g ? .3 : m ? .45 : .62; if (!g) key.intensity = m ? 1.6 : 2.5 };
-  const ghost = on => { s.ghost = !!on; head.setGhost(on); if (on) s.angle = s.aim = 0; else { tone(); turn.scale.x = 1; track(null) } lights(); s.dirty = true; go() };
+  const ghost = on => { s.ghost = !!on; head.setGhost(on); fit(); if (on) s.angle = s.aim = 0; else { tone(); turn.scale.x = 1; track(null) } lights(); s.dirty = true; go() };
   /* the person's own face on the 3D head */
   const capture = (angle = 0) => { turn.rotation.y = angle; scene.updateMatrixWorld(true); cam.updateMatrixWorld(); const M = turn.matrixWorld.clone(), VP = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), nm = new T.Matrix3().getNormalMatrix(M), cp = cam.position.clone(), W = canvas.clientWidth, H = canvas.clientHeight, v = new T.Vector3(), n = new T.Vector3(), d = new T.Vector3();
     return (x, y, z, nx, ny, nz) => { v.set(x, y, z).applyMatrix4(M); n.set(nx, ny, nz).applyMatrix3(nm).normalize(); d.copy(cp).sub(v).normalize(); const f = n.dot(d); v.applyMatrix4(VP); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, f] } };
