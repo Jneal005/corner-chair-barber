@@ -150,7 +150,7 @@ const show = () => {
   if (mode === 'real') { const im = $('real'); im.onerror = () => { im.onerror = null; im.src = `img/styles/${s.id}.webp`; $('soon').hidden = false }; $('soon').hidden = true; im.src = `img/real/${s.id}.webp`; im.alt = s.name; $('desc').textContent = 'A real photo of this style, fresh out of the chair.' }
   store.set('cornerchair-mirror', look);
 };
-const change = (next, what) => { look = clean({ ...look, ...next }); show(); if (stage) { stage.wear(look, what); if (what !== 'paint') stage.pop() } if (what !== 'paint' && what !== 'beard' && !calm.matches) { const g = document.querySelector('.ring'); g.classList.remove('fresh'); void g.offsetWidth; g.classList.add('fresh') } };
+const change = (next, what) => { look = clean({ ...look, ...next }); realOff(); show(); if (stage) { stage.wear(look, what); if (what !== 'paint') stage.pop() } if (what !== 'paint' && what !== 'beard' && !calm.matches) { const g = document.querySelector('.ring'); g.classList.remove('fresh'); void g.offsetWidth; g.classList.add('fresh') } };
 document.querySelector('.panels').addEventListener('change', e => { const { name, value } = e.target; if (name) change({ [name]: value }, { color: 'paint', tips: 'paint', beardColor: 'paint', skin: 'paint', beard: 'beard' }[name] || 'hair') });
 const step = n => { const i = STYLES.findIndex(s => s.id === look.style), s = STYLES[(i + n + STYLES.length) % STYLES.length]; change({ style: s.id }, 'hair'); document.querySelector(`[name=style][value=${s.id}]`).closest('label').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }) };
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
@@ -187,6 +187,7 @@ const rigFrom = (r, map, flip) => { const a = map(r.a), b = map(r.b), t = map(r.
 const place = () => { // keep the photo lined up with the 3D hair
   if (!stage || !hasMe || live.on || me3d) return; const g = stage.spot(), k = fitP.m * 2 * g.ry;
   me.style.transform = `translate(${g.cx}px,${g.cy}px) rotate(${fitP.auto ? 0 : fitP.tilt}deg) scale(${k}) translate(${-fitP.u}px,${-fitP.v}px)`;
+  const rm = $('realme'); if (rm.naturalWidth) rm.style.transform = me.style.transform + ` scale(${me.naturalWidth / rm.naturalWidth},${me.naturalHeight / rm.naturalHeight})`; // the AI picture sits exactly over the photo
   if (mode === 'photo') stage.track(fitP.auto ? rigFrom(fitP.pose, ([x, y]) => [g.cx + (x - fitP.u) * k, g.cy + (y - fitP.v) * k], false) : null);
   const o = $('guide'); o.style.left = g.cx - g.rx + 'px'; o.style.top = g.cy - g.ry + 'px'; o.style.width = g.rx * 2 + 'px'; o.style.height = g.ry * 2 + 'px';
 };
@@ -206,7 +207,7 @@ const adjusting = () => { document.body.classList.add('adjust'); clearTimeout(ca
 const zoomBy = z => { fitP.m = Math.min(fitP.m0 * 4, Math.max(fitP.m0 / 4, fitP.m * z)); $('zoom').value = Math.log2(fitP.m / fitP.m0); place(); adjusting() };
 const usePhoto = async src => {
   await new Promise((ok, no) => { me.onload = ok; me.onerror = no; me.src = src });
-  const w = me.naturalWidth, h = me.naturalHeight; let box = null; stopScan(true); exit3d(true); stage?.ghost(true);
+  const w = me.naturalWidth, h = me.naturalHeight; let box = null; stopScan(true); exit3d(true); stage?.ghost(true); realCache.clear(); realOff();
   $('wait').textContent = 'Finding your face'; $('wait').hidden = false;
   try { box = await scan.read(me, w, h) } catch { } $('wait').hidden = true;
   fitP.auto = !!box; fitP.pose = box; fitP.photo = true; document.body.classList.toggle('auto', !!box);
@@ -218,6 +219,34 @@ const usePhoto = async src => {
 };
 let lastUrl; const pick = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (!f.type.startsWith('image/')) { say('That file is not a picture.'); return } if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(f); usePhoto(lastUrl).catch(() => say('That picture would not open. Try another one.')) };
 $('pick').onchange = pick;
+/* see it for real: an AI service redraws the photo with the chosen cut. Each new picture costs money, so it always asks first */
+const REAL_MAX = 3, realme = $('realme'), realCache = new Map(); let realBusy = false;
+const realKey = () => [look.style, look.side, lengthOf(look), look.size, look.color, look.tips, look.ends, look.beard, look.beardColor].join('|');
+const today = () => new Date().toDateString();
+const realLeft = () => { const s = store.get('cornerchair-real'); return REAL_MAX - (s && s.day === today() ? s.n : 0) };
+function realOff() { document.body.classList.remove('realon'); $('realb').textContent = 'See it for real' }
+const realShow = src => new Promise((ok, no) => { realme.onload = () => { document.body.classList.add('realon'); $('realb').textContent = 'Back to 3D hair'; place(); sweep(); ok() }; realme.onerror = no; if (src.startsWith('data:')) realme.removeAttribute('crossorigin'); else realme.crossOrigin = 'anonymous'; realme.src = src });
+const small = () => { const k = Math.min(1, 1024 / Math.max(me.naturalWidth, me.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(me.naturalWidth * k); c.height = Math.round(me.naturalHeight * k); c.getContext('2d').drawImage(me, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .88) };
+const realMake = async () => {
+  if (realBusy) return; realBusy = true; const key = realKey(), s = styleOf(look.style); $('wait').textContent = 'Making your real picture. About 15 seconds.'; $('wait').hidden = false; $('realb').disabled = true;
+  try {
+    const r = await fetch('api/real', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: small(), style: look.style, side: s.sides ? look.side : null, length: lengthOf(look), size: s.size ? look.size : null, color: look.color, tips: look.tips, ends: s.ends ? look.ends : 'None', beard: look.beard, beardColor: look.beardColor }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.image) throw new Error(j.error || ([404, 405, 501].includes(r.status) ? 'off' : 'fail'));
+    const c = store.get('cornerchair-real'); store.set('cornerchair-real', { day: today(), n: (c && c.day === today() ? c.n : 0) + 1 });
+    realCache.set(key, j.image); if (key === realKey() && mode === 'photo' && hasMe && !me3d) await realShow(j.image); say('Here is the real picture. Drag the white line to compare.');
+  } catch (e) {
+    say({ off: 'Real pictures are not switched on here yet.', limit: 'You have used your 3 real pictures for today. Come back tomorrow, or book the look.', funds: 'Real pictures are taking a break. Please try again later.', key: 'Real pictures are taking a break. Please try again later.', blocked: 'That photo could not be used. Try a different one.', big: 'That photo is too large. Try a smaller one.' }[e.message] || 'The real picture did not come through. Please try again.');
+  }
+  $('wait').hidden = true; $('realb').disabled = false; realBusy = false;
+};
+$('realb').onclick = () => {
+  if (!hasMe || me3d || live.on || realBusy) return; if (document.body.classList.contains('realon')) { realOff(); return }
+  const hit = realCache.get(realKey()); if (hit) { realShow(hit).catch(() => { }); return } // already made: shown again at no charge
+  const left = realLeft(); if (left <= 0) { say('You have used your 3 real pictures for today. Come back tomorrow, or book the look.'); return }
+  $('realleft').textContent = `You have ${left} real picture${left === 1 ? '' : 's'} left today.`; $('realask').showModal();
+};
+$('realgo').onclick = () => { $('realask').close(); realMake() }; $('realno').onclick = () => $('realask').close();
 /* before and after: the white line wipes the new hair off the photo */
 const floor = document.querySelector('.floor'), ba = $('ba'); let baRaf = 0, tipT;
 const setBa = v => { v = Math.min(100, Math.max(0, v)); floor.style.setProperty('--ba', v); floor.classList.toggle('cmp', v > 3); ba.setAttribute('aria-valuenow', Math.round(v)); ba.setAttribute('aria-valuetext', v < 3 ? 'New hair showing' : v > 97 ? 'Your photo as it was' : Math.round(v) + ' percent of your photo as it was') };
@@ -231,8 +260,8 @@ function tip() { floor.classList.add('tip'); clearTimeout(tipT); tipT = setTimeo
 const picture = () => {
   const v = $('view'), w = v.clientWidth, h = v.clientHeight, sc = Math.min(3, Math.max(2, devicePixelRatio || 1)), g = stage.spot(), k = fitP.m * 2 * g.ry, flat = fitP.auto || !fitP.tilt;
   const all = document.createElement('canvas'); all.width = Math.round(w * sc); all.height = Math.round(h * sc); const x = all.getContext('2d');
-  x.fillStyle = '#0a1122'; x.fillRect(0, 0, all.width, all.height); x.save(); x.scale(sc, sc); x.translate(g.cx, g.cy); x.rotate((fitP.auto ? 0 : fitP.tilt) * Math.PI / 180); x.scale(k, k); x.translate(-fitP.u, -fitP.v); x.drawImage(me, 0, 0); x.restore();
-  x.drawImage(stage.grab(), 0, 0, all.width, all.height);
+  x.fillStyle = '#0a1122'; x.fillRect(0, 0, all.width, all.height); x.save(); x.scale(sc, sc); x.translate(g.cx, g.cy); x.rotate((fitP.auto ? 0 : fitP.tilt) * Math.PI / 180); x.scale(k, k); x.translate(-fitP.u, -fitP.v); const real = document.body.classList.contains('realon'); x.drawImage(real ? realme : me, 0, 0, me.naturalWidth, me.naturalHeight); x.restore();
+  if (!real) x.drawImage(stage.grab(), 0, 0, all.width, all.height);
   const l = flat ? Math.max(0, g.cx - fitP.u * k) : 0, t = flat ? Math.max(0, g.cy - fitP.v * k) : 0, r = flat ? Math.min(w, g.cx + (me.naturalWidth - fitP.u) * k) : w, b = flat ? Math.min(h, g.cy + (me.naturalHeight - fitP.v) * k) : h; // trim to the photo itself
   const out = document.createElement('canvas'); out.width = Math.max(1, Math.round((r - l) * sc)); out.height = Math.max(1, Math.round((b - t) * sc)); const o = out.getContext('2d'); o.drawImage(all, -Math.round(l * sc), -Math.round(t * sc));
   const f = Math.max(14, Math.round(out.height * .045)), words = 'CORNER CHAIR  /  ' + styleOf(look.style).name.toUpperCase(); o.font = `800 ${f}px ${getComputedStyle($('name')).fontFamily}`; o.textBaseline = 'middle';
@@ -342,5 +371,5 @@ document.body.dataset.mode = mode;
 
 show(); slots();
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy 3D work
-try { $('flat').hidden = false; const s = await makeStage($('view')); s.wear(look); stage = s; $('flat').hidden = true; document.body.classList.add('live'); window.mirror = { sway, face: stage.face, wear: stage.wear, shot: stage.shot, START, STYLES, setMode, usePhoto, fitP, place, picture, setBa, light, spot: stage.spot, startScan, stopScan, scanStep, live, enter3d, exit3d }; setMode(mode) } catch (e) { console.info('Mirror: showing still pictures instead.', e.message);  $('flat').hidden = false; $('view').hidden = true; $('turns').hidden = true; document.body.classList.add('no3d'); if (mode === 'photo') mode = '3d'; setMode(mode) }
+try { $('flat').hidden = false; const s = await makeStage($('view')); s.wear(look); stage = s; $('flat').hidden = true; document.body.classList.add('live'); window.mirror = { sway, face: stage.face, wear: stage.wear, shot: stage.shot, START, STYLES, setMode, usePhoto, fitP, place, picture, setBa, realShow, realOff, light, spot: stage.spot, startScan, stopScan, scanStep, live, enter3d, exit3d }; setMode(mode) } catch (e) { console.info('Mirror: showing still pictures instead.', e.message);  $('flat').hidden = false; $('view').hidden = true; $('turns').hidden = true; document.body.classList.add('no3d'); if (mode === 'photo') mode = '3d'; setMode(mode) }
 $('wait').hidden = true;

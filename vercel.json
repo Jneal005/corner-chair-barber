@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "api/real.js": { "maxDuration": 60 }
+  }
+}
