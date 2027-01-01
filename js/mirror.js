@@ -14,7 +14,9 @@ const clean = s => { // never trust saved data blindly
   ok('style', STYLES.map(x => x.id)); ok('side', Object.keys(SIDES)); ok('length', ['Short', 'Medium', 'Long', 'Extra long']); ok('size', ['Small', 'Medium', 'Jumbo']); ok('color', Object.keys(COLORS)); ok('tips', ['None', ...Object.keys(COLORS)]); ok('ends', Object.keys(ENDS)); ok('beard', BEARDS); ok('beardColor', ['Match', ...Object.keys(COLORS)]); ok('skin', Object.keys(SKINS));
   return Object.fromEntries(Object.keys(START).map(k => [k, o[k]]));
 };
-let mode = ['3d', 'photo', 'real'].includes(store.get('cornerchair-mode')) ? store.get('cornerchair-mode') : '3d';
+const ONLY3D = true; // On you and Real photos are switched off for now. Set to false to bring both back.
+let mode = !ONLY3D && ['3d', 'photo', 'real'].includes(store.get('cornerchair-mode')) ? store.get('cornerchair-mode') : '3d';
+if (ONLY3D) { document.body.classList.add('only3d'); $('modes').hidden = true }
 let look = clean(store.get('cornerchair-mirror')), saved = (store.get('cornerchair-saved') || []).slice?.(0, 3) || [];
 
 /* ---------- words ---------- */
@@ -225,7 +227,7 @@ $('pick').onchange = pick;
 /* see it for real: an AI service redraws the photo with the chosen cut. Each new picture costs money, so it always asks first */
 const REAL_MAX = 3, realme = $('realme'), realCache = new Map(); let realBusy = false, faceShot = null;
 const SHAPES = { '9:16': 9 / 16, '2:3': 2 / 3, '3:4': 3 / 4, '1:1': 1, '4:3': 4 / 3, '3:2': 3 / 2, '16:9': 16 / 9 };
-const realKey = () => [look.style, look.side, lengthOf(look), look.size, look.color, look.tips, look.ends, look.beard, look.beardColor].join('|');
+const realKey = () => [look.style, look.side, lengthOf(look), look.size, look.color, look.tips, look.ends].join('|'); // the real picture only changes the hair, so the beard choice is not part of it
 const today = () => new Date().toDateString();
 const realLeft = () => { const s = store.get('cornerchair-real'); return REAL_MAX - (s && s.day === today() ? s.n : 0) };
 function realOff() { document.body.classList.remove('realon'); $('realb').textContent = 'See it for real' }
@@ -383,3 +385,12 @@ show(); slots();
 await new Promise(r => setTimeout(r, 60)); // let the menu appear before the heavy 3D work
 try { $('flat').hidden = false; const s = await makeStage($('view')); s.wear(look); stage = s; $('flat').hidden = true; document.body.classList.add('live'); window.mirror = { sway, face: stage.face, wear: stage.wear, shot: stage.shot, START, STYLES, setMode, usePhoto, fitP, place, picture, setBa, realShow, realOff, light, spot: stage.spot, startScan, stopScan, scanStep, live, enter3d, exit3d }; setMode(mode) } catch (e) { console.info('Mirror: showing still pictures instead.', e.message);  $('flat').hidden = false; $('view').hidden = true; $('turns').hidden = true; document.body.classList.add('no3d'); if (mode === 'photo') mode = '3d'; setMode(mode) }
 $('wait').hidden = true;
+
+/* full screen: the picture fills the whole screen. Uses the browser's own full screen where it exists (not on iPhone), and fills the page either way. */
+{
+  const fb = $('fullb'), floor = document.querySelector('.floor');
+  const full = on => { document.body.classList.toggle('full', on); fb.setAttribute('aria-pressed', on); fb.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); fb.title = on ? 'Exit full screen' : 'Full screen'; if (on) window.scrollTo(0, 0) };
+  fb.onclick = () => { const on = !document.body.classList.contains('full'); full(on); try { if (on) floor.requestFullscreen?.().catch(() => { }); else if (document.fullscreenElement) document.exitFullscreen().catch(() => { }) } catch { } };
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) full(false) });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('full') && !document.fullscreenElement && !document.querySelector('dialog[open]')) full(false) });
+}

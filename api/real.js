@@ -4,26 +4,26 @@
    used to make any other kind of picture. */
 
 const STYLES = {
-  bald: 'a clean shaved head with a smooth, even shine',
-  buzz: 'a very short, even buzz cut',
-  waves: 'short dark hair with deep, glossy 360 waves all the way round',
-  crop: 'a short textured French crop with a blunt fringe sitting high on the forehead',
-  hightop: 'a high top: a tall, flat, boxed top with crisp square corners',
-  afro: 'a round, even, picked-out afro',
-  frohawk: 'a frohawk: a wide strip of tight afro curls down the middle from forehead to neck',
-  curls: 'defined, springy curls on top',
-  slick: 'hair slicked straight back with a low shine',
-  part: 'a short neat side part with a thin razor line for the part',
-  spikes: 'a messy textured quiff pushed up and back at the front',
-  twists: 'two-strand twists hanging down with laid roots and neat square parts',
-  twisthawk: 'a twist mohawk: two-strand twists down the centre strip only',
-  twisttail: 'two-strand twists pulled up and tied in a high ponytail on the crown',
-  locs: 'neat locs with laid roots and clean parts, hanging down around the face',
-  locbun: 'locs gathered into a tidy bun on the crown',
-  loctail: 'locs pulled back into a low ponytail',
-  box: 'box braids with clean square parts, hanging down',
-  cornrows: 'straight-back cornrows, eight to ten neat rows from the hairline to the neck',
-  boxtail: 'box braids gathered and tied up in a high ponytail',
+  bald: 'a completely bald, clean shaved head: no hair at all on the scalp, smooth skin with a soft even shine',
+  buzz: 'a buzz cut: very short hair clipped to one even length all over the head, about 3 millimetres, scalp faintly visible',
+  waves: '360 waves: very short hair brushed flat to the scalp in deep, glossy ripples that circle the whole head from the crown outward',
+  crop: 'a French crop: short textured hair on top combed forward into a blunt, straight fringe that sits high on the forehead',
+  hightop: 'a high top fade (box cut): tightly coiled hair standing straight up in a tall rectangular block, with a perfectly flat top and crisp square corners',
+  afro: 'an afro: a full, round, evenly picked-out ball of tight coils standing out the same distance all around the head',
+  frohawk: 'a frohawk: one wide strip of tall, tight afro curls running down the middle of the head from the forehead to the neck, with the sides cut very short',
+  curls: 'a curly top: defined, springy, glossy curls piled loosely on top of the head',
+  slick: 'a slick back: straight hair combed straight back from the forehead, flat to the head, with a low shine',
+  part: 'a side part: short neat hair combed over to one side from a thin, straight, razor-cut part line',
+  spikes: 'a messy quiff: textured hair pushed up and back at the front with loose, choppy, separated pieces',
+  twists: 'two-strand twists: the whole head sectioned into neat square parts, each section twisted into a rope of two strands, roots laid flat, the twists hanging down',
+  twisthawk: 'a twist mohawk: two-strand twists only on a centre strip from the forehead to the neck, with the sides cut very short',
+  twisttail: 'two-strand twists with neat square parts, all pulled up and tied into one high ponytail on the crown, the ends falling from the tie',
+  locs: 'dreadlocks (locs): neat, mature, rope-like locs with clean parts and laid roots, hanging down around the face and ears',
+  locbun: 'a loc bun: neat locs with clean parts all pulled up and wrapped into one tidy round bun on the crown',
+  loctail: 'a loc ponytail: neat locs with clean parts all pulled back and tied into one low ponytail at the back of the head',
+  box: 'box braids: the whole head sectioned into clean square parts, each section a smooth three-strand braid hanging straight down',
+  cornrows: 'straight-back cornrows: eight to ten neat, raised braids lying flat against the scalp, running in straight lines from the front hairline to the neck with clean scalp lines between them',
+  boxtail: 'box braids with clean square parts, all gathered up and tied into one high ponytail on the crown',
 };
 const SIDES = {
   Full: 'natural full sides with no fade',
@@ -42,25 +42,23 @@ const COLORS = {
   Platinum: 'platinum blonde', Silver: 'silver grey', 'Cherry red': 'cherry red', 'Electric blue': 'electric blue', Purple: 'purple', Green: 'green',
 };
 const ENDS = { 'Gold cuffs': 'small gold cuffs', 'Wood beads': 'wooden beads', 'White beads': 'white beads', 'Red beads': 'red beads' };
-const BEARDS = {
-  Clean: null, Stubble: 'light even stubble', Mustache: 'a neat mustache only', Goatee: 'a neat goatee',
-  'Chin strap': 'a thin, sharp chin strap beard', Short: 'a short, neat, lined-up beard', Full: 'a full, shaped beard', Long: 'a long, full beard',
-};
-
 const SHAPES = ['9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9'];
 const pick = (table, v) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(table, v) ? table[v] : null);
 
+/* Only the hair on the head is ever changed. The beard choice in the Mirror is not sent to the AI:
+   the face, and any beard on it, stay exactly as they are in the photo. */
 const words = b => {
   const style = pick(STYLES, b.style); if (!style) return null;
-  const hair = [style], len = pick(LENGTHS, b.length), size = pick(SIZES, b.size), side = pick(SIDES, b.side), color = pick(COLORS, b.color), tips = pick(COLORS, b.tips), ends = pick(ENDS, b.ends), beard = pick(BEARDS, b.beard), bc = pick(COLORS, b.beardColor);
-  if (len) hair.push(len); if (size) hair.push(size + ' strands'); if (side) hair.push('with ' + side);
-  if (color && b.style !== 'bald') hair.push('hair colour ' + color + (tips ? ' with ' + tips + ' tips' : ''));
-  if (ends) hair.push('with ' + ends + ' on the ends');
-  // no beard chosen in the Mirror means: leave the face as it is in the photo, whether it has a beard or not
-  return (beard ? 'Change only the hair and beard of the person in this photo. ' : 'Change only the hair on the head of the person in this photo. ') + 'New hairstyle: ' + hair.join(', ') + '. '
-    + (beard ? 'Beard: ' + beard + (bc ? ', coloured ' + bc : '') + '. ' : 'Do not add, remove or change any beard, mustache or facial hair: leave it exactly as it is in the photo. ')
-    + 'The cut is minutes old: a razor sharp line-up across the forehead and at the temples, clean edges around the ears, a smooth blended fade. '
-    + 'Keep the same person: do not change the face, identity, age, skin tone, expression, head position, clothes, background, framing or lighting. Photorealistic, natural hair texture, no text.';
+  const bald = b.style === 'bald', hair = [style], len = pick(LENGTHS, b.length), size = pick(SIZES, b.size), side = pick(SIDES, b.side), color = pick(COLORS, b.color), tips = pick(COLORS, b.tips), ends = pick(ENDS, b.ends);
+  if (len) hair.push(len + ' in length'); if (size) hair.push(size + ' strands'); if (side) hair.push(side);
+  if (color && !bald) hair.push('hair colour ' + color + (tips ? ' with ' + tips + ' tips' : ''));
+  if (ends) hair.push(ends + ' on the ends');
+  return 'Edit this photo: replace only the hair on the top, sides and back of this person\'s head with a new hairstyle. Change nothing else. '
+    + 'The new hairstyle is ' + hair.join('; ') + '. '
+    + 'Match this description exactly, so anyone would name the style at a glance: the right shape, length, thickness, parting and colour. Remove the old hairstyle completely so none of it shows. '
+    + (bald ? '' : 'It is a fresh barbershop cut: a sharp, straight line-up across the forehead and at the temples and clean edges around the ears' + (side && b.side !== 'Full' ? ', with the fade blended smoothly into the skin' : '') + '. ')
+    + 'Everything that is not head hair must stay identical to the original photo: the face and every facial feature, the eyebrows, any beard, mustache or stubble (do not add, remove, trim or recolour facial hair), skin tone, expression, ears, neck, body, clothes, glasses, jewellery, background, lighting, camera angle and framing. '
+    + 'Do not add anything else' + (ends ? ' apart from the ' + ends : '') + ': no hat, no headband, no extra accessories, no makeup, no text. Photorealistic, real hair texture with natural strands and shadows, matching the light in the photo.';
 };
 
 /* a soft limit per visitor per day. It resets when the server restarts, so the prepaid fal balance is the real cap. */
