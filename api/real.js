@@ -43,10 +43,11 @@ const COLORS = {
 };
 const ENDS = { 'Gold cuffs': 'small gold cuffs', 'Wood beads': 'wooden beads', 'White beads': 'white beads', 'Red beads': 'red beads' };
 const BEARDS = {
-  Clean: 'a clean shaved face with no beard', Stubble: 'light even stubble', Mustache: 'a neat mustache only', Goatee: 'a neat goatee',
+  Clean: null, Stubble: 'light even stubble', Mustache: 'a neat mustache only', Goatee: 'a neat goatee',
   'Chin strap': 'a thin, sharp chin strap beard', Short: 'a short, neat, lined-up beard', Full: 'a full, shaped beard', Long: 'a long, full beard',
 };
 
+const SHAPES = ['9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9'];
 const pick = (table, v) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(table, v) ? table[v] : null);
 
 const words = b => {
@@ -55,8 +56,9 @@ const words = b => {
   if (len) hair.push(len); if (size) hair.push(size + ' strands'); if (side) hair.push('with ' + side);
   if (color && b.style !== 'bald') hair.push('hair colour ' + color + (tips ? ' with ' + tips + ' tips' : ''));
   if (ends) hair.push('with ' + ends + ' on the ends');
-  return 'Change only the hair and beard of the person in this photo. New hairstyle: ' + hair.join(', ') + '. '
-    + (beard ? 'Beard: ' + beard + (bc && b.beard !== 'Clean' ? ', coloured ' + bc : '') + '. ' : '')
+  // no beard chosen in the Mirror means: leave the face as it is in the photo, whether it has a beard or not
+  return (beard ? 'Change only the hair and beard of the person in this photo. ' : 'Change only the hair on the head of the person in this photo. ') + 'New hairstyle: ' + hair.join(', ') + '. '
+    + (beard ? 'Beard: ' + beard + (bc ? ', coloured ' + bc : '') + '. ' : 'Do not add, remove or change any beard, mustache or facial hair: leave it exactly as it is in the photo. ')
     + 'The cut is minutes old: a razor sharp line-up across the forehead and at the temples, clean edges around the ears, a smooth blended fade. '
     + 'Keep the same person: do not change the face, identity, age, skin tone, expression, head position, clothes, background, framing or lighting. Photorealistic, natural hair texture, no text.';
 };
@@ -89,7 +91,7 @@ module.exports = async (req, res) => {
       method: 'POST', signal: stop.signal,
       headers: { Authorization: 'Key ' + key, 'Content-Type': 'application/json' },
       // sync_mode sends the picture straight back and keeps it out of the fal request history
-      body: JSON.stringify({ prompt, image_url: image, num_images: 1, output_format: 'jpeg', guidance_scale: 3.5, safety_tolerance: '2', sync_mode: true }),
+      body: JSON.stringify({ prompt, image_url: image, ...(SHAPES.includes(b.shape) ? { aspect_ratio: b.shape } : {}), num_images: 1, output_format: 'jpeg', guidance_scale: 3.5, safety_tolerance: '2', sync_mode: true }),
     });
     const j = await r.json().catch(() => null);
     if (!r.ok) {

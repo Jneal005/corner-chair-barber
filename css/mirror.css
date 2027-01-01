@@ -92,7 +92,7 @@ legend{font-weight:700;font-size:18px;padding:0;margin-bottom:10px}
 #ask{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);width:min(430px,calc(100% - 32px));padding:24px;background:var(--panel);border:2px solid var(--line)}
 #ask h2{font-size:44px}#ask p{margin-top:8px;color:#dbe4fa}
 #ask .picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}#ask .picks label{display:grid;place-items:center;min-height:54px;margin:0;text-align:center;cursor:pointer}
-#ask ul{margin:16px 0 0;padding-left:20px;font-size:15px;line-height:1.5;color:var(--dim)}
+#ask ol{margin:14px 0 0;padding-left:22px;font-size:16px;line-height:1.55;color:#dbe4fa}#ask ol b{color:#fff}#ask .small{margin-top:10px;font-size:14px;line-height:1.45;color:var(--dim)}
 .floor:has(#pick:focus-visible) label[for=pick]{outline:3px solid #fff;outline-offset:2px}
 #tune{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 16px);padding:6px;background:rgba(11,20,40,.9);font-weight:700;z-index:3}
 #tune .btn{display:grid;place-items:center;min-height:44px;margin:0;padding:0 14px;color:#fff;white-space:nowrap}
@@ -111,7 +111,7 @@ body[data-mode=real] #soon:not([hidden]){display:block}
 @media(max-width:760px){
   #modes{top:0;left:0;right:0;transform:none;border-width:0 0 2px}#modes button{flex:1;padding:0 6px;font-size:15px}
   #tag{top:46px}
-  #ask{padding:16px;transform:translate(-50%,-42%)}#ask h2{font-size:32px}#ask ul{font-size:14px;margin-top:10px}#ask .picks{margin-top:12px}
+  #ask{padding:16px;transform:translate(-50%,-42%)}#ask h2{font-size:32px}#ask ol{font-size:15px;margin-top:8px}#ask .small{font-size:13px;margin-top:8px}#ask .picks{margin-top:12px}
   #tune{bottom:6px}
 }
 @media(prefers-reduced-motion:reduce){#guide{transition:none}}
@@ -161,7 +161,7 @@ body[data-mode=photo].hasme:not(.scan):not(.me3d) #view{clip-path:inset(0 0 0 ca
 #ba .l{right:calc(50% + 10px)}#ba .r{left:calc(50% + 10px)}
 .floor.cmp #ba span{opacity:1}
 #savep{position:absolute;right:16px;top:74px;min-height:44px;padding:0 14px;border:0;background:rgba(11,20,40,.9);color:#fff;font:inherit;font-weight:700;z-index:3}
-.floor.cmp #savep{opacity:0;pointer-events:none}
+.floor.drag #savep{opacity:0;pointer-events:none}
 #hint{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:8px 14px;background:var(--night);border:2px solid #fff;font-weight:700;font-size:15px;text-align:center;z-index:4;pointer-events:none}
 body[data-mode=photo].hasme:not(.scan):not(.me3d) .floor.tip #hint{display:block}
 @media(hover:hover) and (pointer:fine){#savep:hover{background:#3654a0}}
@@ -182,8 +182,33 @@ body[data-mode=photo].hasme:not(.scan):not(.me3d) #realb{display:inline-flex}
 #realb{position:absolute;right:16px;top:74px;min-height:44px;padding:0 16px;font-size:16px;z-index:3}
 #realb:disabled{opacity:.6;cursor:default}
 #savep{top:126px}
-.floor.cmp #realb{opacity:0;pointer-events:none}
+.floor.drag #realb{opacity:0;pointer-events:none}
 #realask{width:min(430px,calc(100% - 32px));padding:24px;border:2px solid var(--line);background:var(--panel);color:#fff}
 #realask::backdrop{background:rgba(5,10,22,.72)}
 #realask h2{font-size:40px}#realask p{margin-top:10px;color:#dbe4fa}#realleft{font-weight:700}
 #realask .picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}#realask .picks button{min-height:54px;margin:0;padding:0 10px;font-size:17px;color:#fff}
+
+/* phones: the photo tools sit in one slim bar under the picture, not on top of it */
+@media(max-width:760px){
+  #tune{left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;gap:2px;padding:2px;background:var(--night)}
+  #tune .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 2px;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+  #tune #fits{flex:0 0 100%}
+  body[data-mode=photo].hasme:not(.me3d) #shotbox,body[data-mode=photo].hasme:not(.me3d) #realbox,body[data-mode=photo].hasme:not(.me3d) #grain,body[data-mode=photo].hasme:not(.me3d) #ba{bottom:48px}
+  body[data-mode=photo].hasme:not(.me3d) #view{bottom:48px;height:calc(100% - 48px)}
+  body.me3d[data-mode=photo] #turns{bottom:52px}
+}
+
+/* messages show on the picture, where the person is looking */
+#toast{display:none;position:absolute;left:50%;bottom:74px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:9px 14px;background:var(--night);border:2px solid #fff;font-weight:700;font-size:15px;line-height:1.35;text-align:center;z-index:6;pointer-events:none}
+body[data-mode=photo] #toast.on{display:block}
+body[data-mode=photo] #wait{z-index:6;border:2px solid #fff;white-space:normal;text-align:center;max-width:calc(100% - 24px)}
+@media(max-width:760px){#toast{bottom:56px;font-size:14px}}
+/* the next step is always the red button */
+#m3d.next{background:var(--red)}
+/* the real picture in the spin-around 3D view */
+body.me3d[data-mode=photo].hasme:not(.scan) #realb{display:inline-flex}
+body.me3d.realon[data-mode=photo].hasme:not(.scan) #realbox{display:block;background:#0a1122;z-index:1}
+body.me3d #realme{inset:0;width:100%;height:100%;object-fit:contain;transform:none!important}
+body.me3d.realon[data-mode=photo].hasme:not(.scan) #view{opacity:0;pointer-events:none}
+body.me3d.realon[data-mode=photo] #turns,body.me3d.realon[data-mode=photo] .arrow{display:none}
+body.me3d.realon[data-mode=photo].hasme:not(.scan) #savep{display:block}
